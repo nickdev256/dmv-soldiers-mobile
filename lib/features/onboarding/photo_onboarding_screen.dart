@@ -69,7 +69,7 @@ class _PhotoOnboardingScreenState extends State<PhotoOnboardingScreen> {
         curve: Curves.easeOutCubic,
       );
     } else {
-      context.go(Routes.intro);
+      context.go(Routes.signIn);
     }
   }
 

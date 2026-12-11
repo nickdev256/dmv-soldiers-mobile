@@ -1,6 +1,5 @@
 import 'package:go_router/go_router.dart';
 
-import '../features/onboarding/intro_screen.dart';
 import '../features/onboarding/photo_onboarding_screen.dart';
 import '../features/onboarding/splash_screen.dart';
 import '../shared/widgets/coming_soon_screen.dart';
@@ -9,7 +8,6 @@ import '../shared/widgets/coming_soon_screen.dart';
 abstract final class Routes {
   static const splash = '/';
   static const onboarding = '/onboarding';
-  static const intro = '/intro';
   static const signIn = '/sign-in';
   static const notifications = '/notifications';
   static const home = '/home';
@@ -33,10 +31,6 @@ final appRouter = GoRouter(
     GoRoute(
       path: Routes.onboarding,
       builder: (context, state) => const PhotoOnboardingScreen(),
-    ),
-    GoRoute(
-      path: Routes.intro,
-      builder: (context, state) => const IntroScreen(),
     ),
     // Placeholders until each screen is built.
     _placeholder(Routes.signIn, 'Sign In'),

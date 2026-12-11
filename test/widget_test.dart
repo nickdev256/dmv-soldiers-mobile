@@ -34,15 +34,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  /// Splash -> photo 1 -> photo 2 -> video -> intro step 1.
-  Future<void> reachIntro(WidgetTester tester) async {
-    await passSplash(tester);
-    await tapText(tester, 'NEXT');
-    await tapText(tester, 'NEXT');
-    await tapText(tester, 'NEXT');
-  }
-
-  testWidgets('splash shows the logo, then opens the intro by itself', (
+  testWidgets('splash shows the logo, then opens onboarding by itself', (
     tester,
   ) async {
     await startApp(tester);
@@ -51,7 +43,7 @@ void main() {
     expect(find.text('LACE UP.'), findsOneWidget);
   });
 
-  testWidgets('photo + video screens lead to the intro', (tester) async {
+  testWidgets('photo + video screens lead to sign in', (tester) async {
     await startApp(tester);
     await passSplash(tester);
     await tapText(tester, 'NEXT');
@@ -59,7 +51,7 @@ void main() {
     await tapText(tester, 'NEXT');
     expect(find.text('FEEL THE'), findsOneWidget);
     await tapText(tester, 'NEXT');
-    expect(find.text('STEP 1 OF 2 • IDENTITY'), findsOneWidget);
+    expect(find.text('SIGN IN'), findsOneWidget);
   });
 
   testWidgets('photo screens: SKIP goes to sign in', (tester) async {
@@ -85,38 +77,5 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('LACE UP.'), findsOneWidget);
     await tester.pump(SplashScreen.duration);
-  });
-
-  testWidgets('new fan intro: splash -> step 1 -> step 2 -> sign in', (
-    tester,
-  ) async {
-    await startApp(tester);
-
-    await reachIntro(tester);
-    expect(find.text('STEP 1 OF 2 • IDENTITY'), findsOneWidget);
-
-    await tapText(tester, 'NEXT');
-    expect(find.text('GET STARTED'), findsOneWidget);
-
-    await tapText(tester, 'GET STARTED');
-    expect(find.text('SIGN IN'), findsOneWidget);
-  });
-
-  testWidgets('skip goes straight to sign in', (tester) async {
-    await startApp(tester);
-    await reachIntro(tester);
-    await tapText(tester, 'SKIP TO APP');
-    expect(find.text('SIGN IN'), findsOneWidget);
-  });
-
-  testWidgets('intro fits a small 320px phone without overflow', (
-    tester,
-  ) async {
-    await startApp(tester, size: const Size(320, 568));
-    await reachIntro(tester);
-    expect(tester.takeException(), isNull);
-    await tapText(tester, 'NEXT');
-    expect(tester.takeException(), isNull);
-    expect(find.byType(Scaffold), findsOneWidget);
   });
 }

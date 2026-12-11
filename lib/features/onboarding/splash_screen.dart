@@ -12,7 +12,7 @@ import '../../app/router.dart';
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
 
-  /// How long the logo stays on screen before the intro opens.
+  /// How long the logo stays on screen before the onboarding opens.
   static const duration = Duration(milliseconds: 2500);
 
   @override
