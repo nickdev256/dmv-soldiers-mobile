@@ -1,7 +1,7 @@
 import 'package:go_router/go_router.dart';
 
-import '../features/onboarding/photo_onboarding_screen.dart';
-import '../features/onboarding/splash_screen.dart';
+import '../features/onboarding/OnboardingScreen.dart';
+import '../features/onboarding/SplashScreen.dart';
 import '../shared/widgets/coming_soon_screen.dart';
 
 /// All screen paths in one place, so screens never hard-code strings.

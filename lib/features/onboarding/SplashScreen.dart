@@ -21,7 +21,7 @@ class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
 
   /// How long the splash stays on screen before the onboarding opens.
-  static const duration = Duration(milliseconds: 3200);
+  static const duration = Duration(milliseconds: 5200);
 
   @override
   State<SplashScreen> createState() => _SplashScreenState();
@@ -31,7 +31,7 @@ class _SplashScreenState extends State<SplashScreen>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 2600),
+    duration: const Duration(milliseconds: 4200),
   );
 
   late final Animation<double> _rings = _part(0.0, 0.45, Curves.easeOutCubic);

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:dmv_soldiers/features/onboarding/splash_screen.dart';
+import 'package:dmv_soldiers/features/onboarding/SplashScreen.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import 'package:dmv_soldiers/app/app.dart';
