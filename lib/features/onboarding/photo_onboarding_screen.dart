@@ -1,0 +1,305 @@
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:video_player/video_player.dart';
+
+import '../../app/router.dart';
+import '../../app/theme/app_colors.dart';
+import '../../shared/widgets/arrow_label.dart';
+
+/// One full-screen page of the opening onboarding: a photo or a video.
+class _PhotoPage {
+  const _PhotoPage({
+    this.image,
+    this.video,
+    required this.headline,
+    required this.highlight,
+    required this.body,
+  });
+
+  final String? image;
+  final String? video;
+  final String headline;
+  final String highlight;
+  final String body;
+}
+
+const _pages = [
+  _PhotoPage(
+    image: 'assets/images/onboarding_1.jpg',
+    headline: 'LACE UP.',
+    highlight: 'GAME DAY STARTS HERE.',
+    body: 'Everything DMV Soldiers, in your pocket.',
+  ),
+  _PhotoPage(
+    image: 'assets/images/onboarding_2.jpg',
+    headline: 'THE COURT',
+    highlight: 'IS CALLING.',
+    body: 'Games, players and highlights from the Capital Region.',
+  ),
+  _PhotoPage(
+    video: 'assets/videos/onboarding_3.mp4',
+    headline: 'FEEL THE',
+    highlight: 'ENERGY.',
+    body: 'Join the Soldier Nation and never miss a moment.',
+  ),
+];
+
+/// Opening onboarding: two photos and a video, shown right after the logo.
+class PhotoOnboardingScreen extends StatefulWidget {
+  const PhotoOnboardingScreen({super.key});
+
+  @override
+  State<PhotoOnboardingScreen> createState() => _PhotoOnboardingScreenState();
+}
+
+class _PhotoOnboardingScreenState extends State<PhotoOnboardingScreen> {
+  final _controller = PageController();
+  int _index = 0;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _next() {
+    if (_index < _pages.length - 1) {
+      _controller.nextPage(
+        duration: const Duration(milliseconds: 350),
+        curve: Curves.easeOutCubic,
+      );
+    } else {
+      context.go(Routes.intro);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: Stack(
+        children: [
+          PageView.builder(
+            controller: _controller,
+            itemCount: _pages.length,
+            onPageChanged: (i) => setState(() => _index = i),
+            itemBuilder: (context, i) {
+              final page = _pages[i];
+              return page.video != null
+                  ? _VideoBackground(page.video!)
+                  : _PhotoBackground(page.image!);
+            },
+          ),
+          SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: () => context.go(Routes.signIn),
+                      style: TextButton.styleFrom(
+                        foregroundColor: Colors.white,
+                        backgroundColor: Colors.white.withValues(alpha: 0.15),
+                        shape: const StadiumBorder(),
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                      ),
+                      child: const Text('SKIP'),
+                    ),
+                  ),
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.bottomLeft,
+                      child: SingleChildScrollView(
+                        child: AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 300),
+                          child: _Caption(
+                            key: ValueKey(_index),
+                            page: _pages[_index],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  Row(
+                    children: [
+                      for (var i = 0; i < _pages.length; i++)
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 250),
+                          margin: const EdgeInsets.only(right: 6),
+                          width: i == _index ? 28 : 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(4),
+                            color: i == _index
+                                ? AppColors.primaryContainer
+                                : Colors.white.withValues(alpha: 0.4),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 20),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      onPressed: _next,
+                      style: FilledButton.styleFrom(
+                        textStyle: text.headlineSmall,
+                      ),
+                      child: const ArrowLabel('NEXT'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The photo filling the screen, darkened at the bottom so text reads well.
+class _PhotoBackground extends StatelessWidget {
+  const _PhotoBackground(this.image);
+
+  final String image;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Image.asset(image, fit: BoxFit.cover),
+        const _BottomShade(),
+      ],
+    );
+  }
+}
+
+/// A muted video filling the screen, looping, with the same dark shading.
+class _VideoBackground extends StatefulWidget {
+  const _VideoBackground(this.video);
+
+  final String video;
+
+  @override
+  State<_VideoBackground> createState() => _VideoBackgroundState();
+}
+
+class _VideoBackgroundState extends State<_VideoBackground> {
+  late final VideoPlayerController _player = VideoPlayerController.asset(
+    widget.video,
+  );
+  bool _ready = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _start();
+  }
+
+  Future<void> _start() async {
+    try {
+      await _player.initialize();
+      await _player.setVolume(0);
+      await _player.setLooping(true);
+      await _player.play();
+      if (mounted) setState(() => _ready = true);
+    } catch (_) {
+      // If the video can't play (e.g. in tests), the dark backdrop stays.
+    }
+  }
+
+  @override
+  void dispose() {
+    _player.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        const ColoredBox(color: AppColors.onSurface),
+        if (_ready)
+          FittedBox(
+            fit: BoxFit.cover,
+            clipBehavior: Clip.hardEdge,
+            child: SizedBox(
+              width: _player.value.size.width,
+              height: _player.value.size.height,
+              child: VideoPlayer(_player),
+            ),
+          ),
+        const _BottomShade(),
+      ],
+    );
+  }
+}
+
+/// Dark gradient over the bottom of a photo or video so text reads well.
+class _BottomShade extends StatelessWidget {
+  const _BottomShade();
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              stops: const [0, 0.45, 1],
+              colors: [
+                Colors.black.withValues(alpha: 0.25),
+                Colors.black.withValues(alpha: 0.05),
+                Colors.black.withValues(alpha: 0.85),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _Caption extends StatelessWidget {
+  const _Caption({super.key, required this.page});
+
+  final _PhotoPage page;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          page.headline,
+          style: text.displayLarge?.copyWith(color: Colors.white),
+        ),
+        Text(
+          page.highlight,
+          style: text.displayLarge?.copyWith(color: AppColors.primaryContainer),
+        ),
+        const SizedBox(height: 10),
+        Text(
+          page.body,
+          style: text.bodyLarge?.copyWith(
+            color: Colors.white.withValues(alpha: 0.85),
+          ),
+        ),
+      ],
+    );
+  }
+}

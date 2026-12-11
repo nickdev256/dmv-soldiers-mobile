@@ -1,30 +1,122 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:dmv_soldiers/features/onboarding/splash_screen.dart';
+import 'package:google_fonts/google_fonts.dart';
 
-import 'package:dmv_soldiers_mobile/main.dart';
+import 'package:dmv_soldiers/app/app.dart';
+import 'package:dmv_soldiers/app/router.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+  Future<void> startApp(
+    WidgetTester tester, {
+    Size size = const Size(390, 844),
+  }) async {
+    tester.view.physicalSize = size * 3;
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    appRouter.go(Routes.splash);
+    await tester.pumpWidget(const DmvSoldiersApp());
+    await tester.pumpAndSettle();
+  }
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+  Future<void> tapText(WidgetTester tester, String label) async {
+    final target = find.text(label);
+    await tester.ensureVisible(target);
+    await tester.pumpAndSettle();
+    await tester.tap(target);
+    await tester.pumpAndSettle();
+  }
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+  Future<void> passSplash(WidgetTester tester) async {
+    await tester.pump(SplashScreen.duration);
+    await tester.pumpAndSettle();
+  }
+
+  /// Splash -> photo 1 -> photo 2 -> video -> intro step 1.
+  Future<void> reachIntro(WidgetTester tester) async {
+    await passSplash(tester);
+    await tapText(tester, 'NEXT');
+    await tapText(tester, 'NEXT');
+    await tapText(tester, 'NEXT');
+  }
+
+  testWidgets('splash shows the logo, then opens the intro by itself', (
+    tester,
+  ) async {
+    await startApp(tester);
+    expect(find.bySemanticsLabel('DMV Soldiers logo'), findsOneWidget);
+    await passSplash(tester);
+    expect(find.text('LACE UP.'), findsOneWidget);
+  });
+
+  testWidgets('photo + video screens lead to the intro', (tester) async {
+    await startApp(tester);
+    await passSplash(tester);
+    await tapText(tester, 'NEXT');
+    expect(find.text('THE COURT'), findsOneWidget);
+    await tapText(tester, 'NEXT');
+    expect(find.text('FEEL THE'), findsOneWidget);
+    await tapText(tester, 'NEXT');
+    expect(find.text('STEP 1 OF 2 • IDENTITY'), findsOneWidget);
+  });
+
+  testWidgets('photo screens: SKIP goes to sign in', (tester) async {
+    await startApp(tester);
+    await passSplash(tester);
+    await tapText(tester, 'SKIP');
+    expect(find.text('SIGN IN'), findsOneWidget);
+  });
+
+  testWidgets('photo screens fit a small 320px phone', (tester) async {
+    await startApp(tester, size: const Size(320, 568));
+    await passSplash(tester);
+    expect(tester.takeException(), isNull);
+    await tapText(tester, 'NEXT');
+    expect(tester.takeException(), isNull);
+    await tapText(tester, 'NEXT');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('tapping the splash skips the wait', (tester) async {
+    await startApp(tester);
+    await tester.tap(find.byType(SplashScreen));
+    await tester.pumpAndSettle();
+    expect(find.text('LACE UP.'), findsOneWidget);
+    await tester.pump(SplashScreen.duration);
+  });
+
+  testWidgets('new fan intro: splash -> step 1 -> step 2 -> sign in', (
+    tester,
+  ) async {
+    await startApp(tester);
+
+    await reachIntro(tester);
+    expect(find.text('STEP 1 OF 2 • IDENTITY'), findsOneWidget);
+
+    await tapText(tester, 'NEXT');
+    expect(find.text('GET STARTED'), findsOneWidget);
+
+    await tapText(tester, 'GET STARTED');
+    expect(find.text('SIGN IN'), findsOneWidget);
+  });
+
+  testWidgets('skip goes straight to sign in', (tester) async {
+    await startApp(tester);
+    await reachIntro(tester);
+    await tapText(tester, 'SKIP TO APP');
+    expect(find.text('SIGN IN'), findsOneWidget);
+  });
+
+  testWidgets('intro fits a small 320px phone without overflow', (
+    tester,
+  ) async {
+    await startApp(tester, size: const Size(320, 568));
+    await reachIntro(tester);
+    expect(tester.takeException(), isNull);
+    await tapText(tester, 'NEXT');
+    expect(tester.takeException(), isNull);
+    expect(find.byType(Scaffold), findsOneWidget);
   });
 }
