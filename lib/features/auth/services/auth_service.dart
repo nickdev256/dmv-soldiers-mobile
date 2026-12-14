@@ -220,6 +220,22 @@ class AuthService {
   }
 
   // --------------------------------------------------
+  // Resend password recovery email
+  // --------------------------------------------------
+
+  Future<void> resendPasswordRecoveryOtp({
+    required String email,
+  }) async {
+    final cleanEmail = email.trim().toLowerCase();
+
+    if (cleanEmail.isEmpty) {
+      throw const AuthException('Email address is required.');
+    }
+
+    await _supabase.auth.resetPasswordForEmail(cleanEmail);
+  }
+
+  // --------------------------------------------------
   // Verify email password recovery OTP
   // --------------------------------------------------
 

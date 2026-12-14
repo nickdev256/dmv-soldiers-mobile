@@ -32,6 +32,8 @@ class _OtpVerificationScreenState
   bool _isLoading = false;
   bool _isResending = false;
 
+  String get _cleanEmail => widget.email.trim().toLowerCase();
+
   bool get _isRegistration =>
       widget.purpose == 'register' ||
           widget.purpose == 'signup';
@@ -73,7 +75,7 @@ class _OtpVerificationScreenState
       return;
     }
 
-    if (widget.email.trim().isEmpty) {
+    if (_cleanEmail.isEmpty) {
       _showMessage(
         'Email address is missing. Please start again.',
         isError: true,
@@ -88,7 +90,7 @@ class _OtpVerificationScreenState
     try {
       if (_isRegistration) {
         final response = await _authService.verifyEmailOtp(
-          email: widget.email,
+          email: _cleanEmail,
           token: _otp,
         );
 
@@ -102,19 +104,16 @@ class _OtpVerificationScreenState
           return;
         }
 
-        _showMessage('Your email has been verified successfully.');
-
-        // Supabase may create an authenticated session after
-        // successful signup verification.
         if (response.session != null) {
           context.go(Routes.home);
         } else {
+          _showMessage('Your email has been verified successfully.');
           context.go(Routes.signIn);
         }
       } else {
         final response =
         await _authService.verifyPasswordResetOtp(
-          email: widget.email,
+          email: _cleanEmail,
           token: _otp,
         );
 
@@ -128,13 +127,11 @@ class _OtpVerificationScreenState
           return;
         }
 
-        // A recovery session is now available for updating
-        // the user's password.
         context.go(
           Uri(
             path: Routes.resetPassword,
             queryParameters: {
-              'email': widget.email.trim(),
+              'email': _cleanEmail,
             },
           ).toString(),
         );
@@ -163,7 +160,7 @@ class _OtpVerificationScreenState
   Future<void> _resendOtp() async {
     if (_isResending || _isLoading) return;
 
-    if (widget.email.trim().isEmpty) {
+    if (_cleanEmail.isEmpty) {
       _showMessage(
         'Email address is missing. Please start again.',
         isError: true,
@@ -176,12 +173,11 @@ class _OtpVerificationScreenState
     try {
       if (_isRegistration) {
         await _authService.resendEmailOtp(
-          email: widget.email,
+          email: _cleanEmail,
         );
       } else {
-        await Supabase.instance.client.auth.resend(
-          email: widget.email.trim(),
-          type: OtpType.recovery,
+        await _authService.resendPasswordRecoveryOtp(
+          email: _cleanEmail,
         );
       }
 
@@ -217,13 +213,15 @@ class _OtpVerificationScreenState
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
+    final isBusy = _isLoading || _isResending;
+
     return Scaffold(
       backgroundColor: AppColors.surface,
       appBar: AppBar(
         backgroundColor: AppColors.surface,
         elevation: 0,
         leading: IconButton(
-          onPressed: () => context.pop(),
+          onPressed: isBusy ? null : () => context.pop(),
           icon: const Icon(Icons.arrow_back),
         ),
       ),
@@ -278,7 +276,7 @@ class _OtpVerificationScreenState
                   const SizedBox(height: 12),
 
                   Text(
-                    widget.email,
+                    _cleanEmail,
                     style: theme.textTheme.titleMedium?.copyWith(
                       color: AppColors.primary,
                       fontWeight: FontWeight.w700,
@@ -306,10 +304,7 @@ class _OtpVerificationScreenState
                   SizedBox(
                     height: 54,
                     child: FilledButton(
-                      onPressed:
-                      _isLoading || _isResending
-                          ? null
-                          : _verifyOtp,
+                      onPressed: isBusy ? null : _verifyOtp,
                       child: _isLoading
                           ? const SizedBox(
                         height: 22,
@@ -349,10 +344,7 @@ class _OtpVerificationScreenState
                         ),
                       ),
                       TextButton(
-                        onPressed:
-                        _isResending || _isLoading
-                            ? null
-                            : _resendOtp,
+                        onPressed: isBusy ? null : _resendOtp,
                         child: _isResending
                             ? const SizedBox(
                           height: 16,
@@ -369,7 +361,7 @@ class _OtpVerificationScreenState
                   const SizedBox(height: 12),
 
                   TextButton(
-                    onPressed: _isLoading || _isResending
+                    onPressed: isBusy
                         ? null
                         : () => context.go(Routes.signIn),
                     child: const Text('Back to login'),

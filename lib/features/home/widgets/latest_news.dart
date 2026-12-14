@@ -2,145 +2,347 @@
 import 'package:flutter/material.dart';
 import '../../../app/theme/app_colors.dart';
 
-class LatestNews extends StatelessWidget {
-  const LatestNews({super.key});
+class LatestNews extends StatefulWidget {
+  const LatestNews({
+    super.key,
+    this.onSeeAll,
+    this.onArticleTap,
+    this.articles,
+  });
+
+  final VoidCallback? onSeeAll;
+  final ValueChanged<NewsArticle>? onArticleTap;
+  final List<NewsArticle>? articles;
+
+  @override
+  State<LatestNews> createState() => _LatestNewsState();
+}
+
+class _LatestNewsState extends State<LatestNews> {
+  bool _showAll = false;
+
+  late final List<NewsArticle> _demoArticles = [
+    NewsArticle(
+      category: 'TEAM NEWS',
+      title: 'Welcome to the DMV Soldiers Fan Community',
+      description:
+      'Stay connected with the team. Follow announcements, '
+          'match updates, player news and everything happening '
+          'around DMV Soldiers.',
+      date: 'Team announcement',
+      icon: Icons.sports_basketball_outlined,
+    ),
+    NewsArticle(
+      category: 'COMMUNITY',
+      title: 'Building Stronger Basketball Communities',
+      description:
+      'Discover community activities, development programmes '
+          'and initiatives supported by DMV Soldiers.',
+      date: 'Community update',
+      icon: Icons.groups_outlined,
+    ),
+    NewsArticle(
+      category: 'MATCH UPDATES',
+      title: 'Follow Every Game-Day Moment',
+      description:
+      'Keep up with upcoming fixtures, game results and '
+          'important announcements throughout the season.',
+      date: 'Game-day updates',
+      icon: Icons.emoji_events_outlined,
+    ),
+  ];
 
   @override
   Widget build(BuildContext context) {
+    final articles = widget.articles ?? _demoArticles;
+    final visibleArticles =
+    _showAll ? articles : articles.take(2).toList();
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              'Latest News',
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                color: AppColors.onSurface,
-                fontWeight: FontWeight.bold,
+            Expanded(
+              child: Text(
+                'Latest News',
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  color: AppColors.onSurface,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
             TextButton(
-              onPressed: () {},
-              child: const Text('See all'),
+              onPressed: widget.onSeeAll ??
+                      () {
+                    setState(() {
+                      _showAll = !_showAll;
+                    });
+                  },
+              child: Text(
+                _showAll ? 'Show less' : 'See all',
+                style: const TextStyle(
+                  color: AppColors.primary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             ),
           ],
         ),
 
         const SizedBox(height: 12),
 
-        _newsCard(
-          category: 'TEAM NEWS',
-          title: 'Stay Updated with DMV Soldiers',
-          description:
-          'Get the latest team announcements, news and important updates.',
-          date: 'Latest updates',
-          icon: Icons.newspaper_outlined,
-        ),
-
-        const SizedBox(height: 14),
-
-        _newsCard(
-          category: 'COMMUNITY',
-          title: 'Building Stronger Communities',
-          description:
-          'Discover the community activities and initiatives supported by DMV Soldiers.',
-          date: 'Community updates',
-          icon: Icons.people_outline,
-        ),
+        if (articles.isEmpty)
+          _buildEmptyState()
+        else
+          ...visibleArticles.map(
+                (article) => Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: _NewsCard(
+                article: article,
+                onTap: widget.onArticleTap == null
+                    ? null
+                    : () => widget.onArticleTap!(article),
+              ),
+            ),
+          ),
       ],
     );
   }
 
-  Widget _newsCard({
-    required String category,
-    required String title,
-    required String description,
-    required String date,
-    required IconData icon,
-  }) {
+  Widget _buildEmptyState() {
     return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: AppColors.surfaceContainerLowest,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: AppColors.outlineVariant),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: const Column(
         children: [
-          Container(
-            height: 145,
-            width: double.infinity,
-            decoration: BoxDecoration(
-              color: AppColors.surfaceContainerHigh,
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(13),
-              ),
-            ),
-            child: Icon(
-              icon,
-              color: AppColors.secondary,
-              size: 48,
+          Icon(
+            Icons.newspaper_outlined,
+            size: 38,
+            color: AppColors.secondary,
+          ),
+          SizedBox(height: 12),
+          Text(
+            'No news available yet',
+            style: TextStyle(
+              color: AppColors.onSurface,
+              fontWeight: FontWeight.bold,
             ),
           ),
+          SizedBox(height: 5),
+          Text(
+            'Check back later for team announcements and updates.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: AppColors.onSurfaceVariant,
+              fontSize: 12,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  category,
-                  style: const TextStyle(
-                    color: AppColors.primary,
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 1.2,
-                  ),
+class NewsArticle {
+  final String category;
+  final String title;
+  final String description;
+  final String date;
+  final IconData icon;
+  final String? imageUrl;
+
+  const NewsArticle({
+    required this.category,
+    required this.title,
+    required this.description,
+    required this.date,
+    this.icon = Icons.newspaper_outlined,
+    this.imageUrl,
+  });
+}
+
+class _NewsCard extends StatelessWidget {
+  final NewsArticle article;
+  final VoidCallback? onTap;
+
+  const _NewsCard({
+    required this.article,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppColors.surface,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: AppColors.outlineVariant),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ClipRRect(
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(13),
                 ),
-
-                const SizedBox(height: 8),
-
-                Text(
-                  title,
-                  style: const TextStyle(
-                    color: AppColors.onSurface,
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                  ),
+                child: SizedBox(
+                  height: 155,
+                  width: double.infinity,
+                  child: article.imageUrl != null &&
+                      article.imageUrl!.isNotEmpty
+                      ? Image.network(
+                    article.imageUrl!,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) =>
+                        _imagePlaceholder(),
+                  )
+                      : _imagePlaceholder(),
                 ),
+              ),
 
-                const SizedBox(height: 7),
-
-                Text(
-                  description,
-                  style: const TextStyle(
-                    color: AppColors.onSurfaceVariant,
-                    fontSize: 13,
-                    height: 1.5,
-                  ),
-                ),
-
-                const SizedBox(height: 12),
-
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.primary.withValues(alpha: 0.09),
+                            borderRadius: BorderRadius.circular(5),
+                          ),
+                          child: Text(
+                            article.category.toUpperCase(),
+                            style: const TextStyle(
+                              color: AppColors.primary,
+                              fontSize: 9,
+                              fontWeight: FontWeight.bold,
+                              letterSpacing: 0.8,
+                            ),
+                          ),
+                        ),
+                        const Spacer(),
+                        const Icon(
+                          Icons.article_outlined,
+                          color: AppColors.secondary,
+                          size: 16,
+                        ),
+                      ],
+                    ),
+
+                    const SizedBox(height: 11),
+
                     Text(
-                      date,
+                      article.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        color: AppColors.onSurfaceVariant,
-                        fontSize: 11,
+                        color: AppColors.onSurface,
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        height: 1.3,
                       ),
                     ),
-                    const Icon(
-                      Icons.arrow_forward_rounded,
-                      color: AppColors.secondary,
-                      size: 19,
+
+                    const SizedBox(height: 7),
+
+                    Text(
+                      article.description,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: AppColors.onSurfaceVariant,
+                        fontSize: 12,
+                        height: 1.6,
+                      ),
+                    ),
+
+                    const SizedBox(height: 15),
+
+                    const Divider(
+                      color: AppColors.outlineVariant,
+                      height: 1,
+                    ),
+
+                    const SizedBox(height: 12),
+
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.calendar_today_outlined,
+                          color: AppColors.secondary,
+                          size: 14,
+                        ),
+                        const SizedBox(width: 7),
+                        Expanded(
+                          child: Text(
+                            article.date,
+                            style: const TextStyle(
+                              color: AppColors.onSurfaceVariant,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ),
+                        const Text(
+                          'Read more',
+                          style: TextStyle(
+                            color: AppColors.primary,
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        const Icon(
+                          Icons.arrow_forward_rounded,
+                          color: AppColors.primary,
+                          size: 16,
+                        ),
+                      ],
                     ),
                   ],
                 ),
-              ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _imagePlaceholder() {
+    return Container(
+      color: AppColors.secondary.withValues(alpha: 0.10),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          const Icon(
+            Icons.sports_basketball_outlined,
+            color: AppColors.secondary,
+            size: 55,
+          ),
+          Positioned(
+            bottom: 12,
+            right: 14,
+            child: Icon(
+              article.icon,
+              color: AppColors.primary.withValues(alpha: 0.65),
+              size: 23,
             ),
           ),
         ],

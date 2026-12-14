@@ -16,13 +16,11 @@ import '../widgets/sponsors_section.dart';
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
 
-  void _showComingSoon(BuildContext context, String feature) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('$feature will be available soon.'),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
+  static const double _maxContentWidth = 760;
+
+  Future<void> _refresh() async {
+    // Dashboard data refresh can be connected to Supabase here.
+    await Future<void>.delayed(const Duration(milliseconds: 500));
   }
 
   @override
@@ -30,214 +28,612 @@ class HomeScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: AppColors.surface,
       body: SafeArea(
-        child: CustomScrollView(
-          slivers: [
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    DashboardHeader(),
-
-                    const SizedBox(height: 22),
-
-                    HomeHero(),
-
-                    const SizedBox(height: 26),
-
-                    NextGameCard(),
-
-                    const SizedBox(height: 28),
-
-                    LatestNews(),
-
-                    const SizedBox(height: 28),
-
-                    HighlightsSection(),
-
-                    const SizedBox(height: 28),
-
-                    TeamShortcuts(),
-
-                    const SizedBox(height: 28),
-
-                    SponsorsSection(),
-
-                    const SizedBox(height: 24),
-
-                    _buildCommunitySection(context),
-
-                    const SizedBox(height: 24),
-
-                    _buildAskCoachSection(context),
-                  ],
+        bottom: false,
+        child: RefreshIndicator(
+          color: AppColors.primary,
+          onRefresh: _refresh,
+          child: CustomScrollView(
+            physics: const AlwaysScrollableScrollPhysics(
+              parent: BouncingScrollPhysics(),
+            ),
+            slivers: [
+              SliverToBoxAdapter(
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      maxWidth: _maxContentWidth,
+                    ),
+                    child: const Padding(
+                      padding: EdgeInsets.fromLTRB(20, 12, 20, 30),
+                      child: _HomeContent(),
+                    ),
+                  ),
                 ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      bottomNavigationBar: const _HomeBottomNav(),
+    );
+  }
+}
+
+// -----------------------------------------------------------------------------
+// Home content
+// -----------------------------------------------------------------------------
+
+class _HomeContent extends StatelessWidget {
+  const _HomeContent();
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const DashboardHeader(),
+        const SizedBox(height: 24),
+
+        const HomeHero(),
+        const SizedBox(height: 28),
+
+        const _SectionHeading(
+          title: 'Game Day',
+          subtitle: 'Stay ready for the next matchup.',
+          icon: Icons.sports_basketball_rounded,
+        ),
+        const SizedBox(height: 14),
+
+        const NextGameCard(),
+        const SizedBox(height: 28),
+
+        const _SectionHeading(
+          title: 'Quick Access',
+          subtitle: 'Everything you need, right here.',
+          icon: Icons.grid_view_rounded,
+        ),
+        const SizedBox(height: 14),
+
+        const _QuickActions(),
+        const SizedBox(height: 32),
+
+        const LatestNews(),
+        const SizedBox(height: 32),
+
+        const HighlightsSection(),
+        const SizedBox(height: 32),
+
+        const TeamShortcuts(),
+        const SizedBox(height: 32),
+
+        const _CommunityCard(),
+        const SizedBox(height: 16),
+
+        const _AskCoachCard(),
+        const SizedBox(height: 32),
+
+        const SponsorsSection(),
+        const SizedBox(height: 30),
+
+        const _HomeFooter(),
+      ],
+    );
+  }
+}
+
+// -----------------------------------------------------------------------------
+// Reusable section heading
+// -----------------------------------------------------------------------------
+
+class _SectionHeading extends StatelessWidget {
+  const _SectionHeading({
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+  });
+
+  final String title;
+  final String subtitle;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Container(
+          height: 42,
+          width: 42,
+          decoration: BoxDecoration(
+            color: AppColors.primaryContainer.withValues(alpha: 0.13),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Icon(
+            icon,
+            color: AppColors.primary,
+            size: 22,
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: theme.textTheme.titleLarge?.copyWith(
+                  color: AppColors.onSurface,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                subtitle,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: AppColors.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// -----------------------------------------------------------------------------
+// Quick actions
+// -----------------------------------------------------------------------------
+
+class _QuickActionData {
+  const _QuickActionData({
+    required this.icon,
+    required this.label,
+    required this.route,
+  });
+
+  final IconData icon;
+  final String label;
+  final String route;
+}
+
+class _QuickActions extends StatelessWidget {
+  const _QuickActions();
+
+  static const List<_QuickActionData> _actions = [
+    _QuickActionData(
+      icon: Icons.sports_basketball_rounded,
+      label: 'Schedule',
+      route: Routes.games,
+    ),
+    _QuickActionData(
+      icon: Icons.groups_rounded,
+      label: 'Team',
+      route: Routes.roster,
+    ),
+    _QuickActionData(
+      icon: Icons.handshake_rounded,
+      label: 'Sponsors',
+      route: Routes.sponsors,
+    ),
+    _QuickActionData(
+      icon: Icons.question_answer_rounded,
+      label: 'Ask Coach',
+      route: Routes.askCoach,
+    ),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final textScale =
+        MediaQuery.textScalerOf(context).scale(14) / 14;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final columns =
+        constraints.maxWidth >= 340 && textScale <= 1.3 ? 4 : 2;
+
+        const gap = 12.0;
+
+        final tileWidth =
+            (constraints.maxWidth - gap * (columns - 1)) / columns;
+
+        return Wrap(
+          spacing: gap,
+          runSpacing: gap,
+          children: [
+            for (final action in _actions)
+              SizedBox(
+                width: tileWidth,
+                child: _QuickActionTile(data: action),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _QuickActionTile extends StatelessWidget {
+  const _QuickActionTile({
+    required this.data,
+  });
+
+  final _QuickActionData data;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: () => context.push(data.route),
+        child: Container(
+          padding: const EdgeInsets.symmetric(
+            vertical: 18,
+            horizontal: 8,
+          ),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: AppColors.outlineVariant.withValues(alpha: 0.65),
+            ),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                height: 48,
+                width: 48,
+                decoration: BoxDecoration(
+                  color: AppColors.primaryContainer.withValues(alpha: 0.13),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(
+                  data.icon,
+                  color: AppColors.primary,
+                  size: 24,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                data.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: AppColors.onSurface,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// -----------------------------------------------------------------------------
+// Community card
+// -----------------------------------------------------------------------------
+
+class _CommunityCard extends StatelessWidget {
+  const _CommunityCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(18),
+      child: Container(
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: AppColors.outlineVariant.withValues(alpha: 0.65),
+          ),
+        ),
+        child: Row(
+          children: [
+            Container(
+              height: 54,
+              width: 54,
+              decoration: BoxDecoration(
+                color: AppColors.secondary.withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(15),
+              ),
+              child: const Icon(
+                Icons.volunteer_activism_rounded,
+                color: AppColors.secondary,
+                size: 27,
+              ),
+            ),
+            const SizedBox(width: 15),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Beyond the Game',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      color: AppColors.onSurface,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    'Discover our community activities and initiatives.',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: AppColors.onSurfaceVariant,
+                      height: 1.5,
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
         ),
       ),
-
-      bottomNavigationBar: _buildBottomNavigation(context),
     );
   }
+}
 
-  Widget _buildCommunitySection(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.outlineVariant),
-      ),
-      child: Row(
-        children: [
-          Container(
-            height: 48,
-            width: 48,
-            decoration: BoxDecoration(
-              color: AppColors.primary.withOpacity(0.10),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: const Icon(
-              Icons.volunteer_activism_outlined,
-              color: AppColors.primary,
-              size: 25,
-            ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Beyond the Game',
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.onSurface,
-                  ),
-                ),
-                const SizedBox(height: 5),
-                Text(
-                  'Discover our community activities and initiatives.',
-                  style: TextStyle(
-                    fontSize: 12,
-                    height: 1.4,
-                    color: AppColors.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          IconButton(
-            onPressed: () => _showComingSoon(
-              context,
-              'Community activities',
-            ),
-            icon: const Icon(Icons.arrow_forward_ios, size: 16),
-            color: AppColors.primary,
-          ),
-        ],
-      ),
-    );
-  }
+// -----------------------------------------------------------------------------
+// Ask the Coach
+// -----------------------------------------------------------------------------
 
-  Widget _buildAskCoachSection(BuildContext context) {
+class _AskCoachCard extends StatelessWidget {
+  const _AskCoachCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
-        color: AppColors.secondary,
-        borderRadius: BorderRadius.circular(16),
+        color: const Color(0xFF123653),
+        borderRadius: BorderRadius.circular(20),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Stack(
         children: [
-          const Icon(
-            Icons.question_answer_outlined,
-            color: Colors.white,
-            size: 28,
-          ),
-          const SizedBox(height: 12),
-          const Text(
-            'Ask the Coach',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 19,
-              fontWeight: FontWeight.bold,
+          Positioned(
+            right: -15,
+            top: -15,
+            child: Icon(
+              Icons.sports_basketball_rounded,
+              size: 125,
+              color: Colors.white.withValues(alpha: 0.055),
             ),
           ),
-          const SizedBox(height: 7),
-          const Text(
-            'Have a question for the team? Send it to our coaching staff.',
-            style: TextStyle(
-              color: Colors.white70,
-              fontSize: 13,
-              height: 1.5,
-            ),
-          ),
-          const SizedBox(height: 16),
-          OutlinedButton(
-            onPressed: () => _showComingSoon(context, 'Ask the Coach'),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: Colors.white,
-              side: const BorderSide(color: Colors.white),
-            ),
-            child: const Text('Send a Question'),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                height: 48,
+                width: 48,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: const Icon(
+                  Icons.question_answer_rounded,
+                  color: Colors.white,
+                  size: 25,
+                ),
+              ),
+              const SizedBox(height: 17),
+              Text(
+                'Ask the Coach',
+                style: theme.textTheme.headlineSmall?.copyWith(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 8),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 290),
+                child: Text(
+                  'Have a question for the team? Send it directly to our coaching staff.',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: Colors.white.withValues(alpha: 0.82),
+                    height: 1.6,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+              FilledButton.icon(
+                onPressed: () => context.push(Routes.askCoach),
+                icon: const Icon(
+                  Icons.send_rounded,
+                  size: 18,
+                ),
+                label: const Text('Send a Question'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  foregroundColor: const Color(0xFF123653),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 14,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),
     );
   }
+}
 
-  Widget _buildBottomNavigation(BuildContext context) {
-    return NavigationBar(
-      selectedIndex: 0,
-      backgroundColor: Colors.white,
-      indicatorColor: AppColors.primary.withOpacity(0.12),
-      onDestinationSelected: (index) {
-        switch (index) {
-          case 0:
-            break;
-          case 1:
-            _showComingSoon(context, 'Games');
-            break;
-          case 2:
-            _showComingSoon(context, 'News');
-            break;
-          case 3:
-            context.go(Routes.roster);
-            break;
-          case 4:
-            _showComingSoon(context, 'Profile');
-            break;
-        }
-      },
-      destinations: const [
-        NavigationDestination(
-          icon: Icon(Icons.home_outlined),
-          selectedIcon: Icon(Icons.home),
-          label: 'Home',
+// -----------------------------------------------------------------------------
+// Footer
+// -----------------------------------------------------------------------------
+
+class _HomeFooter extends StatelessWidget {
+  const _HomeFooter();
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Container(
+          width: 42,
+          height: 3,
+          decoration: BoxDecoration(
+            color: AppColors.primaryContainer,
+            borderRadius: BorderRadius.circular(10),
+          ),
         ),
-        NavigationDestination(
-          icon: Icon(Icons.calendar_month_outlined),
-          label: 'Games',
+        const SizedBox(height: 15),
+        Text(
+          'DMV SOLDIERS',
+          style: Theme.of(context).textTheme.labelLarge?.copyWith(
+            color: AppColors.onSurface,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 2,
+          ),
         ),
-        NavigationDestination(
-          icon: Icon(Icons.article_outlined),
-          label: 'News',
+        const SizedBox(height: 5),
+        Text(
+          'TOGETHER WE STAND',
+          style: Theme.of(context).textTheme.labelSmall?.copyWith(
+            color: AppColors.onSurfaceVariant,
+            letterSpacing: 1.5,
+            fontWeight: FontWeight.w600,
+          ),
         ),
-        NavigationDestination(
-          icon: Icon(Icons.groups_outlined),
-          label: 'Team',
-        ),
-        NavigationDestination(
-          icon: Icon(Icons.person_outline),
-          label: 'Profile',
+        const SizedBox(height: 8),
+        Text(
+          'Official Fan App',
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            color: AppColors.onSurfaceVariant.withValues(alpha: 0.7),
+          ),
         ),
       ],
+    );
+  }
+}
+
+// -----------------------------------------------------------------------------
+// Bottom navigation
+// -----------------------------------------------------------------------------
+
+class _HomeBottomNav extends StatelessWidget {
+  const _HomeBottomNav();
+
+  void _onSelected(BuildContext context, int index) {
+    switch (index) {
+      case 0:
+        context.go(Routes.home);
+        break;
+
+      case 1:
+        context.go(Routes.games);
+        break;
+
+      case 2:
+      // News is currently displayed on the home dashboard.
+        context.go(Routes.home);
+        break;
+
+      case 3:
+        context.go(Routes.roster);
+        break;
+
+      case 4:
+        context.go(Routes.profile);
+        break;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border(
+          top: BorderSide(
+            color: AppColors.outlineVariant.withValues(alpha: 0.55),
+          ),
+        ),
+      ),
+      child: NavigationBarTheme(
+        data: NavigationBarThemeData(
+          backgroundColor: Colors.white,
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+          height: 68,
+          indicatorColor:
+          AppColors.primaryContainer.withValues(alpha: 0.15),
+          iconTheme: WidgetStateProperty.resolveWith((states) {
+            final selected = states.contains(WidgetState.selected);
+
+            return IconThemeData(
+              size: 24,
+              color: selected
+                  ? AppColors.primary
+                  : AppColors.onSurfaceVariant,
+            );
+          }),
+          labelTextStyle: WidgetStateProperty.resolveWith((states) {
+            final selected = states.contains(WidgetState.selected);
+
+            return theme.textTheme.labelSmall?.copyWith(
+              color: selected
+                  ? AppColors.primary
+                  : AppColors.onSurfaceVariant,
+              fontWeight:
+              selected ? FontWeight.w800 : FontWeight.w500,
+            );
+          }),
+        ),
+        child: NavigationBar(
+          selectedIndex: 0,
+          onDestinationSelected: (index) => _onSelected(context, index),
+          destinations: const [
+            NavigationDestination(
+              icon: Icon(Icons.home_outlined),
+              selectedIcon: Icon(Icons.home_rounded),
+              label: 'Home',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.sports_basketball_outlined),
+              selectedIcon: Icon(Icons.sports_basketball_rounded),
+              label: 'Games',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.article_outlined),
+              selectedIcon: Icon(Icons.article_rounded),
+              label: 'News',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.groups_outlined),
+              selectedIcon: Icon(Icons.groups_rounded),
+              label: 'Team',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.person_outline_rounded),
+              selectedIcon: Icon(Icons.person_rounded),
+              label: 'Profile',
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
