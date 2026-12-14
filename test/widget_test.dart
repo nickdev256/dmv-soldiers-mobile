@@ -2,12 +2,26 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:dmv_soldiers/features/onboarding/SplashScreen.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:dmv_soldiers/app/app.dart';
 import 'package:dmv_soldiers/app/router.dart';
+import 'package:dmv_soldiers/features/auth/screens/login_screen.dart';
 
 void main() {
-  setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
+  setUpAll(() async {
+    GoogleFonts.config.allowRuntimeFetching = false;
+    // Nico's sign-in screen needs Supabase; a dummy one is enough for tests.
+    await Supabase.initialize(
+      url: 'https://test.supabase.co',
+      anonKey: 'test-anon-key',
+      authOptions: FlutterAuthClientOptions(
+        localStorage: const EmptyLocalStorage(),
+        pkceAsyncStorage: _MemoryStorage(),
+        detectSessionInUri: false,
+      ),
+    );
+  });
 
   Future<void> startApp(
     WidgetTester tester, {
@@ -47,18 +61,18 @@ void main() {
     await startApp(tester);
     await passSplash(tester);
     await tapText(tester, 'NEXT');
-    expect(find.text('THE COURT'), findsOneWidget);
+    expect(find.text('ONE TEAM.'), findsOneWidget);
     await tapText(tester, 'NEXT');
     expect(find.text('FEEL THE'), findsOneWidget);
     await tapText(tester, 'NEXT');
-    expect(find.text('SIGN IN'), findsOneWidget);
+    expect(find.byType(LoginScreen), findsOneWidget);
   });
 
   testWidgets('photo screens: SKIP goes to sign in', (tester) async {
     await startApp(tester);
     await passSplash(tester);
     await tapText(tester, 'SKIP');
-    expect(find.text('SIGN IN'), findsOneWidget);
+    expect(find.byType(LoginScreen), findsOneWidget);
   });
 
   testWidgets('photo screens fit a small 320px phone', (tester) async {
@@ -78,4 +92,18 @@ void main() {
     expect(find.text('LACE UP.'), findsOneWidget);
     await tester.pump(SplashScreen.duration);
   });
+}
+
+class _MemoryStorage extends GotrueAsyncStorage {
+  final _values = <String, String>{};
+
+  @override
+  Future<String?> getItem({required String key}) async => _values[key];
+
+  @override
+  Future<void> removeItem({required String key}) async => _values.remove(key);
+
+  @override
+  Future<void> setItem({required String key, required String value}) async =>
+      _values[key] = value;
 }

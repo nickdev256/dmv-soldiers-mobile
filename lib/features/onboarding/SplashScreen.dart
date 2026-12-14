@@ -149,7 +149,7 @@ class _AnimatedLogo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final logo = Image.asset(
-      'assets/images/logo_placeholder.png',
+      'assets/images/logo.png',
       width: width,
       semanticLabel: 'DMV Soldiers logo',
     );

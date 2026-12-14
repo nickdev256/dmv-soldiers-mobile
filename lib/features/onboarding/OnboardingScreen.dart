@@ -32,9 +32,9 @@ const _pages = [
   ),
   _PhotoPage(
     image: 'assets/images/onboarding_2.jpg',
-    headline: 'THE COURT',
-    highlight: 'IS CALLING.',
-    body: 'Games, players and highlights from the Capital Region.',
+    headline: 'ONE TEAM.',
+    highlight: 'ONE MISSION.',
+    body: 'Get to know the players, the coach and every move they make.',
   ),
   _PhotoPage(
     video: 'assets/videos/onboarding_3.mp4',
