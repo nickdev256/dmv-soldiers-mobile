@@ -1,53 +1,76 @@
 import 'package:go_router/go_router.dart';
 
+// Onboarding
 import '../features/onboarding/OnboardingScreen.dart';
 import '../features/onboarding/SplashScreen.dart';
 
+// Authentication
 import '../features/auth/screens/login_screen.dart';
 import '../features/auth/screens/register_screen.dart';
 import '../features/auth/screens/forgot_password_screen.dart';
 import '../features/auth/screens/otp_verification_screen.dart';
 import '../features/auth/screens/reset_password_screen.dart';
 
+// Home
 import '../features/home/screens/home_screen.dart';
 
-import '../shared/widgets/coming_soon_screen.dart';
+// Profile
+import '../features/profile/screens/profile_screen.dart';
+import '../features/profile/screens/account_settings_screen.dart';
 
-// All screen paths in one place.
+// Feature screens
+import '../features/games/screens/games_screen.dart';
+import '../features/roster/screens/roster_screen.dart';
+import '../features/sponsors/screens/sponsors_screen.dart';
+import '../features/coach/screens/ask_coach_screen.dart';
+import '../features/notifications/screens/notifications_screen.dart';
+
+// Legal
+import '../features/legal/screens/privacy_screen.dart';
+import '../features/legal/screens/terms_screen.dart';
+
 abstract final class Routes {
-  static const splash = '/';
-  static const onboarding = '/onboarding';
+  // Onboarding
+  static const String splash = '/';
+  static const String onboarding = '/onboarding';
 
   // Authentication
-  static const signIn = '/sign-in';
-  static const register = '/register';
-  static const forgotPassword = '/forgot-password';
-  static const verifyOtp = '/verify-otp';
-  static const resetPassword = '/reset-password';
+  static const String signIn = '/sign-in';
+  static const String register = '/register';
+  static const String forgotPassword = '/forgot-password';
+  static const String verifyOtp = '/verify-otp';
+  static const String resetPassword = '/reset-password';
 
-  // Main application screens
-  static const home = '/home';
-  static const notifications = '/notifications';
-  static const roster = '/roster';
-  static const privacy = '/privacy';
-  static const terms = '/terms';
+  // Main application
+  static const String home = '/home';
+  static const String notifications = '/notifications';
+
+  // Team
+  static const String roster = '/roster';
+
+  // Games
+  static const String games = '/games';
+
+  // Sponsors
+  static const String sponsors = '/sponsors';
+
+  // Ask the Coach
+  static const String askCoach = '/ask-coach';
+
+  // Profile
+  static const String profile = '/profile';
+  static const String accountSettings = '/account-settings';
+
+  // Legal
+  static const String privacy = '/privacy';
+  static const String terms = '/terms';
 }
 
-// Reusable placeholder for screens still under development.
-GoRoute _placeholder(String path, String title) {
-  return GoRoute(
-    path: path,
-    builder: (context, state) => ComingSoonScreen(title: title),
-  );
-}
-
-final appRouter = GoRouter(
+final GoRouter appRouter = GoRouter(
   initialLocation: Routes.splash,
 
   routes: [
-    // ------------------------------------------
     // ONBOARDING
-    // ------------------------------------------
 
     GoRoute(
       path: Routes.splash,
@@ -59,9 +82,7 @@ final appRouter = GoRouter(
       builder: (context, state) => const PhotoOnboardingScreen(),
     ),
 
-    // ------------------------------------------
     // AUTHENTICATION
-    // ------------------------------------------
     GoRoute(
       path: Routes.signIn,
       builder: (context, state) => const LoginScreen(),
@@ -81,7 +102,6 @@ final appRouter = GoRouter(
       path: Routes.verifyOtp,
       builder: (context, state) {
         final email = state.uri.queryParameters['email'] ?? '';
-
         final purpose =
             state.uri.queryParameters['purpose'] ?? 'password-reset';
 
@@ -98,20 +118,58 @@ final appRouter = GoRouter(
       },
     ),
 
-    // ------------------------------------------
     // MAIN APPLICATION
-    // ------------------------------------------
     GoRoute(path: Routes.home, builder: (context, state) => const HomeScreen()),
 
-    // ------------------------------------------
-    // SCREENS STILL UNDER DEVELOPMENT
-    // ------------------------------------------
-    _placeholder(Routes.notifications, 'Notifications'),
+    GoRoute(
+      path: Routes.notifications,
+      builder: (context, state) => const NotificationsScreen(),
+    ),
 
-    _placeholder(Routes.roster, 'Team & Roster'),
+    // TEAM
+    GoRoute(
+      path: Routes.roster,
+      builder: (context, state) => const RosterScreen(),
+    ),
 
-    _placeholder(Routes.privacy, 'Privacy Policy'),
+    // GAMES
+    GoRoute(
+      path: Routes.games,
+      builder: (context, state) => const GamesScreen(),
+    ),
 
-    _placeholder(Routes.terms, 'Terms of Service'),
+    // SPONSORS
+    GoRoute(
+      path: Routes.sponsors,
+      builder: (context, state) => const SponsorsScreen(),
+    ),
+
+    // ASK THE COACH
+    GoRoute(
+      path: Routes.askCoach,
+      builder: (context, state) => const AskCoachScreen(),
+    ),
+
+    // PROFILE
+    GoRoute(
+      path: Routes.profile,
+      builder: (context, state) => const ProfileScreen(),
+    ),
+
+    GoRoute(
+      path: Routes.accountSettings,
+      builder: (context, state) => const AccountSettingsScreen(),
+    ),
+
+    // LEGAL
+    GoRoute(
+      path: Routes.privacy,
+      builder: (context, state) => const PrivacyScreen(),
+    ),
+
+    GoRoute(
+      path: Routes.terms,
+      builder: (context, state) => const TermsScreen(),
+    ),
   ],
 );

@@ -38,6 +38,8 @@ dependencies:
   go_router: ^17.2.3
   video_player: ^2.10.1
   supabase_flutter: ^2.18.5
+  image_picker: ^1.2.4
+  url_launcher: ^6.3.3
 
 dev_dependencies:
   flutter_test:
