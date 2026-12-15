@@ -1,8 +1,8 @@
-
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app/app.dart';
+import 'app/theme/theme_controller.dart';
 import 'core/config/supabase_config.dart';
 
 Future<void> main() async {
@@ -12,6 +12,8 @@ Future<void> main() async {
     url: SupabaseConfig.projectUrl,
     publishableKey: SupabaseConfig.publishableKey,
   );
+
+  await themeController.load();
 
   runApp(const DmvSoldiersApp());
 }

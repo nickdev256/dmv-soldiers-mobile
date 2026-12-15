@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -7,6 +6,7 @@ import '../../../app/router.dart';
 import '../../../app/theme/app_colors.dart';
 import '../services/auth_service.dart';
 import '../widgets/otp_input.dart';
+import '../widgets/auth_step_header.dart';
 
 class OtpVerificationScreen extends StatefulWidget {
   const OtpVerificationScreen({
@@ -19,12 +19,10 @@ class OtpVerificationScreen extends StatefulWidget {
   final String purpose;
 
   @override
-  State<OtpVerificationScreen> createState() =>
-      _OtpVerificationScreenState();
+  State<OtpVerificationScreen> createState() => _OtpVerificationScreenState();
 }
 
-class _OtpVerificationScreenState
-    extends State<OtpVerificationScreen> {
+class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
   final AuthService _authService = AuthService();
 
   String _otp = '';
@@ -35,20 +33,16 @@ class _OtpVerificationScreenState
   String get _cleanEmail => widget.email.trim().toLowerCase();
 
   bool get _isRegistration =>
-      widget.purpose == 'register' ||
-          widget.purpose == 'signup';
+      widget.purpose == 'register' || widget.purpose == 'signup';
 
   String get _screenTitle =>
-      _isRegistration ? 'VERIFY YOUR EMAIL' : 'VERIFY YOUR IDENTITY';
+      _isRegistration ? 'Verify your email' : 'Check your email';
 
   String get _description => _isRegistration
-      ? 'Enter the verification code sent to your email to activate your account.'
-      : 'Enter the verification code sent to your email to reset your password.';
+      ? 'Enter the 6-digit code we sent to activate your account.'
+      : 'Enter the 6-digit code we sent to reset your password.';
 
-  void _showMessage(
-      String message, {
-        bool isError = false,
-      }) {
+  void _showMessage(String message, {bool isError = false}) {
     if (!mounted) return;
 
     ScaffoldMessenger.of(context).showSnackBar(
@@ -68,10 +62,7 @@ class _OtpVerificationScreenState
     if (_isLoading || _isResending) return;
 
     if (_otp.length != 6) {
-      _showMessage(
-        'Please enter the complete 6-digit code.',
-        isError: true,
-      );
+      _showMessage('Please enter the complete 6-digit code.', isError: true);
       return;
     }
 
@@ -111,8 +102,7 @@ class _OtpVerificationScreenState
           context.go(Routes.signIn);
         }
       } else {
-        final response =
-        await _authService.verifyPasswordResetOtp(
+        final response = await _authService.verifyPasswordResetOtp(
           email: _cleanEmail,
           token: _otp,
         );
@@ -130,17 +120,12 @@ class _OtpVerificationScreenState
         context.go(
           Uri(
             path: Routes.resetPassword,
-            queryParameters: {
-              'email': _cleanEmail,
-            },
+            queryParameters: {'email': _cleanEmail},
           ).toString(),
         );
       }
     } on AuthException catch (e) {
-      _showMessage(
-        e.message,
-        isError: true,
-      );
+      _showMessage(e.message, isError: true);
     } catch (e) {
       _showMessage(
         'Unable to verify the code. Please try again.',
@@ -172,27 +157,18 @@ class _OtpVerificationScreenState
 
     try {
       if (_isRegistration) {
-        await _authService.resendEmailOtp(
-          email: _cleanEmail,
-        );
+        await _authService.resendEmailOtp(email: _cleanEmail);
       } else {
-        await _authService.resendPasswordRecoveryOtp(
-          email: _cleanEmail,
-        );
+        await _authService.resendPasswordRecoveryOtp(email: _cleanEmail);
       }
 
       if (!mounted) return;
 
       setState(() => _otp = '');
 
-      _showMessage(
-        'A new verification code has been sent to your email.',
-      );
+      _showMessage('A new verification code has been sent to your email.');
     } on AuthException catch (e) {
-      _showMessage(
-        e.message,
-        isError: true,
-      );
+      _showMessage(e.message, isError: true);
     } catch (e) {
       _showMessage(
         'Unable to resend the code. Please try again.',
@@ -228,67 +204,25 @@ class _OtpVerificationScreenState
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 26,
-              vertical: 24,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 24),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                maxWidth: 440,
-              ),
+              constraints: const BoxConstraints(maxWidth: 440),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Container(
-                    height: 76,
-                    width: 76,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: AppColors.primaryFixed,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Icon(
-                      _isRegistration
-                          ? Icons.mark_email_read_outlined
-                          : Icons.lock_reset_outlined,
-                      size: 38,
-                      color: AppColors.primary,
-                    ),
-                  ),
-
-                  const SizedBox(height: 32),
-
-                  Text(
-                    _screenTitle,
-                    style: theme.textTheme.displaySmall,
-                  ),
-
-                  const SizedBox(height: 12),
-
-                  Text(
-                    _description,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: AppColors.onSurfaceVariant,
-                      height: 1.6,
-                    ),
-                  ),
-
-                  const SizedBox(height: 12),
-
-                  Text(
-                    _cleanEmail,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      color: AppColors.primary,
-                      fontWeight: FontWeight.w700,
-                    ),
+                  AuthStepHeader(
+                    step: _isRegistration ? null : 2,
+                    icon: _isRegistration
+                        ? Icons.mark_email_read_outlined
+                        : Icons.pin_outlined,
+                    title: _screenTitle,
+                    message: _description,
+                    highlight: _cleanEmail,
                   ),
 
                   const SizedBox(height: 34),
 
-                  Text(
-                    'ENTER 6-DIGIT CODE',
-                    style: theme.textTheme.labelLarge,
-                  ),
+                  Text('6-digit code', style: theme.textTheme.labelLarge),
 
                   const SizedBox(height: 16),
 
@@ -307,28 +241,25 @@ class _OtpVerificationScreenState
                       onPressed: isBusy ? null : _verifyOtp,
                       child: _isLoading
                           ? const SizedBox(
-                        height: 22,
-                        width: 22,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
-                        ),
-                      )
+                              height: 22,
+                              width: 22,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
                           : Row(
-                        mainAxisAlignment:
-                        MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            _isRegistration
-                                ? 'VERIFY EMAIL'
-                                : 'VERIFY CODE',
-                          ),
-                          const SizedBox(width: 10),
-                          const Icon(
-                            Icons.arrow_forward_rounded,
-                          ),
-                        ],
-                      ),
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Text(
+                                  _isRegistration
+                                      ? 'Verify email'
+                                      : 'Verify code',
+                                ),
+                                const SizedBox(width: 10),
+                                const Icon(Icons.arrow_forward_rounded),
+                              ],
+                            ),
                     ),
                   ),
 
@@ -347,12 +278,12 @@ class _OtpVerificationScreenState
                         onPressed: isBusy ? null : _resendOtp,
                         child: _isResending
                             ? const SizedBox(
-                          height: 16,
-                          width: 16,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                          ),
-                        )
+                                height: 16,
+                                width: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
                             : const Text('Resend'),
                       ),
                     ],
@@ -361,9 +292,7 @@ class _OtpVerificationScreenState
                   const SizedBox(height: 12),
 
                   TextButton(
-                    onPressed: isBusy
-                        ? null
-                        : () => context.go(Routes.signIn),
+                    onPressed: isBusy ? null : () => context.go(Routes.signIn),
                     child: const Text('Back to login'),
                   ),
                 ],

@@ -1,4 +1,3 @@
-
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -8,6 +7,10 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../app/router.dart';
 import '../../../app/theme/app_colors.dart';
+import '../../../shared/widgets/skeleton.dart';
+import '../../../shared/utils/us_phone.dart';
+import '../../../app/theme/theme_controller.dart';
+import '../../../shared/widgets/settings_list.dart';
 
 const String _defaultName = 'DMV Soldiers Fan';
 const String _avatarBucket = 'fan-avatars';
@@ -122,10 +125,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       const allowedExtensions = ['jpg', 'jpeg', 'png', 'webp'];
 
       if (!allowedExtensions.contains(extension)) {
-        _showMessage(
-          'Please select a JPG, PNG or WebP image.',
-          isError: true,
-        );
+        _showMessage('Please select a JPG, PNG or WebP image.', isError: true);
         return;
       }
 
@@ -152,14 +152,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
       final storagePath = _avatarPath;
 
-      await _supabase.storage.from(_avatarBucket).upload(
-        storagePath,
-        file,
-        fileOptions: FileOptions(
-          upsert: true,
-          contentType: contentType,
-        ),
-      );
+      await _supabase.storage
+          .from(_avatarBucket)
+          .upload(
+            storagePath,
+            file,
+            fileOptions: FileOptions(upsert: true, contentType: contentType),
+          );
 
       final publicUrl = _supabase.storage
           .from(_avatarBucket)
@@ -170,10 +169,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
       await _supabase.auth.updateUser(
         UserAttributes(
-          data: {
-            ...?user.userMetadata,
-            'avatar_url': updatedAvatarUrl,
-          },
+          data: {...?user.userMetadata, 'avatar_url': updatedAvatarUrl},
         ),
       );
 
@@ -219,17 +215,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
     setState(() => _isUploadingPhoto = true);
 
     try {
-      await _supabase.storage
-          .from(_avatarBucket)
-          .remove([_avatarPath]);
+      await _supabase.storage.from(_avatarBucket).remove([_avatarPath]);
 
       await _supabase.auth.updateUser(
-        UserAttributes(
-          data: {
-            ...?user.userMetadata,
-            'avatar_url': null,
-          },
-        ),
+        UserAttributes(data: {...?user.userMetadata, 'avatar_url': null}),
       );
 
       if (!mounted) return;
@@ -261,9 +250,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       backgroundColor: AppColors.surface,
       showDragHandle: true,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(22),
-        ),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
       builder: (sheetContext) {
         return SafeArea(
@@ -277,7 +264,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     horizontal: 24,
                     vertical: 6,
                   ),
-                  leading: const Icon(
+                  leading: Icon(
                     Icons.photo_library_outlined,
                     color: AppColors.primary,
                     size: 25,
@@ -382,7 +369,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       icon: Icons.logout_rounded,
       title: 'Sign out?',
       message:
-      'You will need to sign in again to see your team, schedule and updates.',
+          'You will need to sign in again to see your team, schedule and updates.',
       confirmLabel: 'Sign out',
     );
 
@@ -399,10 +386,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     } on AuthException catch (error) {
       _showMessage(error.message, isError: true);
     } catch (error) {
-      _showMessage(
-        'Unable to sign out. Please try again.',
-        isError: true,
-      );
+      _showMessage('Unable to sign out. Please try again.', isError: true);
     } finally {
       if (mounted) {
         setState(() => _isSigningOut = false);
@@ -429,7 +413,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.lock_outline_rounded,
                     size: 52,
                     color: AppColors.primary,
@@ -460,240 +444,137 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final hasPhoto = avatarUrl.isNotEmpty;
 
     return Scaffold(
-      backgroundColor: AppColors.surface,
       appBar: AppBar(
         automaticallyImplyLeading: false,
-        title: const Text('My Profile'),
-        backgroundColor: AppColors.surface,
-        surfaceTintColor: Colors.transparent,
-        scrolledUnderElevation: 0,
-        elevation: 0,
-        centerTitle: false,
-        toolbarHeight: 64,
-        titleTextStyle: theme.textTheme.titleLarge?.copyWith(
-          color: AppColors.onSurface,
-          fontWeight: FontWeight.w700,
-        ),
+        title: const Text('Profile'),
       ),
-
-      // Only this page's body scrolls.
-      // The bottom navigation remains outside the scroll view.
-      body: SafeArea(
-        bottom: false,
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final isWide = constraints.maxWidth >= 760;
-            final contentWidth = isWide ? 960.0 : 560.0;
-
-            final profileHeader = _ProfileHeaderCard(
-              fullName: fullName,
-              email: email,
-              avatarUrl: avatarUrl,
-              isUploading: _isUploadingPhoto,
-              onTapAvatar: () => _showPhotoOptions(
-                hasPhoto: hasPhoto,
-              ),
-            );
-
-            final personalInformation = _InfoCard(
-              rows: [
-                _InfoRowData(
-                  icon: Icons.person_outline_rounded,
-                  label: 'Full Name',
-                  value: fullName,
-                ),
-                _InfoRowData(
-                  icon: Icons.email_outlined,
-                  label: 'Email Address',
-                  value: email.isEmpty ? 'Not provided' : email,
-                ),
-                _InfoRowData(
-                  icon: Icons.phone_outlined,
-                  label: 'Phone Number',
-                  value: phone.isEmpty ? 'Not provided' : phone,
-                ),
-              ],
-            );
-
-            final accountActions = Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _ActionTile(
-                  icon: Icons.edit_outlined,
-                  title: 'Edit Profile',
-                  subtitle: 'Update your personal information',
-                  onTap: _isSavingProfile ? null : _editProfile,
-                  loading: _isSavingProfile,
-                ),
-                _ActionTile(
-                  icon: Icons.settings_outlined,
-                  title: 'Account Settings',
-                  subtitle: 'Manage your account preferences',
-                  onTap: () => context.push(Routes.accountSettings),
-                ),
-                _ActionTile(
-                  icon: Icons.notifications_none_rounded,
-                  title: 'Notifications',
-                  subtitle: 'Manage your notification preferences',
-                  onTap: () => context.push(Routes.notifications),
-                ),
-              ],
-            );
-
-            final signOutButton = SizedBox(
-              height: 58,
-              child: OutlinedButton.icon(
-                onPressed: _isSigningOut ? null : _signOut,
-                icon: _isSigningOut
-                    ? const SizedBox(
-                  height: 20,
-                  width: 20,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: Colors.red,
+      body: ListView(
+        key: const PageStorageKey<String>('profile-scroll'),
+        physics: const AlwaysScrollableScrollPhysics(
+          parent: BouncingScrollPhysics(),
+        ),
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
+        children: [
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _ProfileHeaderCard(
+                    fullName: fullName,
+                    email: email,
+                    avatarUrl: avatarUrl,
+                    isUploading: _isUploadingPhoto,
+                    onTapAvatar: () => _showPhotoOptions(hasPhoto: hasPhoto),
+                    onEdit: _isSavingProfile ? null : _editProfile,
                   ),
-                )
-                    : const Icon(Icons.logout_rounded, size: 20),
-                label: Text(
-                  _isSigningOut ? 'Signing out...' : 'Sign Out',
-                ),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: Colors.red.shade700,
-                  side: BorderSide(
-                    color: Colors.red.withValues(alpha: 0.45),
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  textStyle: theme.textTheme.labelLarge?.copyWith(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            );
-
-            return SingleChildScrollView(
-              key: const PageStorageKey<String>('profile-scroll'),
-              physics: const AlwaysScrollableScrollPhysics(
-                parent: BouncingScrollPhysics(),
-              ),
-              padding: const EdgeInsets.fromLTRB(20, 22, 20, 40),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxWidth: contentWidth,
-                  ),
-                  child: isWide
-                      ? Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  const SizedBox(height: 28),
+                  SettingsGroup(
+                    title: 'Personal info',
                     children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment:
-                          CrossAxisAlignment.stretch,
-                          children: [
-                            profileHeader,
-                            const SizedBox(height: 32),
-                            const _SectionHeading(
-                              title: 'Personal Information',
-                              subtitle: 'Your account details',
-                            ),
-                            const SizedBox(height: 18),
-                            personalInformation,
-                          ],
-                        ),
+                      SettingsRow(
+                        icon: Icons.person_outline_rounded,
+                        title: 'Name',
+                        value: fullName,
+                        onTap: _isSavingProfile ? null : _editProfile,
+                        loading: _isSavingProfile,
                       ),
-                      const SizedBox(width: 28),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment:
-                          CrossAxisAlignment.stretch,
-                          children: [
-                            const _SectionHeading(
-                              title: 'Account',
-                              subtitle:
-                              'Manage your DMV Soldiers account',
-                            ),
-                            const SizedBox(height: 18),
-                            accountActions,
-                            const SizedBox(height: 20),
-                            signOutButton,
-                          ],
-                        ),
+                      SettingsRow(
+                        icon: Icons.email_outlined,
+                        title: 'Email',
+                        value: email.isEmpty ? 'Not provided' : email,
+                      ),
+                      SettingsRow(
+                        icon: Icons.phone_outlined,
+                        title: 'Phone',
+                        value: phone.isEmpty ? 'Add' : UsPhone.display(phone),
+                        onTap: _isSavingProfile ? null : _editProfile,
                       ),
                     ],
-                  )
-                      : Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                  ),
+                  SettingsGroup(
+                    title: 'Preferences',
                     children: [
-                      profileHeader,
-                      const SizedBox(height: 36),
-                      const _SectionHeading(
-                        title: 'Personal Information',
-                        subtitle: 'Your account details',
+                      ValueListenableBuilder<ThemeMode>(
+                        valueListenable: themeController,
+                        builder: (context, mode, _) => SettingsRow(
+                          icon: Icons.contrast_rounded,
+                          title: 'Appearance',
+                          value: switch (mode) {
+                            ThemeMode.system => 'Automatic',
+                            ThemeMode.light => 'Light',
+                            ThemeMode.dark => 'Dark',
+                          },
+                          onTap: () => context.push(Routes.accountSettings),
+                        ),
                       ),
-                      const SizedBox(height: 18),
-                      personalInformation,
-                      const SizedBox(height: 36),
-                      const _SectionHeading(
-                        title: 'Account',
-                        subtitle:
-                        'Manage your DMV Soldiers account',
+                      SettingsRow(
+                        icon: Icons.notifications_none_rounded,
+                        title: 'Notifications',
+                        onTap: () => context.push(Routes.notifications),
                       ),
-                      const SizedBox(height: 18),
-                      accountActions,
-                      const SizedBox(height: 16),
-                      signOutButton,
-                      const SizedBox(height: 24),
+                      SettingsRow(
+                        icon: Icons.manage_accounts_outlined,
+                        title: 'Account settings',
+                        subtitle: 'Password, alerts, delete account',
+                        onTap: () => context.push(Routes.accountSettings),
+                      ),
                     ],
                   ),
-                ),
+                  SettingsGroup(
+                    title: 'Team',
+                    children: [
+                      SettingsRow(
+                        icon: Icons.question_answer_outlined,
+                        title: 'Ask the Coach',
+                        onTap: () => context.push(Routes.askCoach),
+                      ),
+                      SettingsRow(
+                        icon: Icons.handshake_outlined,
+                        title: 'Our partners',
+                        onTap: () => context.push(Routes.sponsors),
+                      ),
+                    ],
+                  ),
+                  SettingsGroup(
+                    title: 'Legal',
+                    children: [
+                      SettingsRow(
+                        icon: Icons.privacy_tip_outlined,
+                        title: 'Privacy Policy',
+                        onTap: () => context.push(Routes.privacy),
+                      ),
+                      SettingsRow(
+                        icon: Icons.description_outlined,
+                        title: 'Terms of Service',
+                        onTap: () => context.push(Routes.terms),
+                      ),
+                    ],
+                  ),
+                  SettingsGroup(
+                    children: [
+                      SettingsRow(
+                        icon: Icons.logout_rounded,
+                        title: _isSigningOut ? 'Signing out…' : 'Sign out',
+                        destructive: true,
+                        loading: _isSigningOut,
+                        trailing: const SizedBox.shrink(),
+                        onTap: _signOut,
+                      ),
+                    ],
+                  ),
+                  Text(
+                    'DMV Soldiers · Official Fan App',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ],
               ),
-            );
-          },
-        ),
+            ),
+          ),
+        ],
       ),
-      bottomNavigationBar: const _ProfileBottomNav(),
-    );
-  }
-}
-
-// --------------------------------------------------
-// Section heading
-// --------------------------------------------------
-
-class _SectionHeading extends StatelessWidget {
-  const _SectionHeading({
-    required this.title,
-    required this.subtitle,
-  });
-
-  final String title;
-  final String subtitle;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          title,
-          style: theme.textTheme.titleMedium?.copyWith(
-            color: AppColors.onSurface,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: 5),
-        Text(
-          subtitle,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: AppColors.onSurfaceVariant,
-          ),
-        ),
-      ],
     );
   }
 }
@@ -703,12 +584,12 @@ class _SectionHeading extends StatelessWidget {
 // --------------------------------------------------
 
 Future<bool> _confirm(
-    BuildContext context, {
-      required IconData icon,
-      required String title,
-      required String message,
-      required String confirmLabel,
-    }) async {
+  BuildContext context, {
+  required IconData icon,
+  required String title,
+  required String message,
+  required String confirmLabel,
+}) async {
   final result = await showDialog<bool>(
     context: context,
     builder: (dialogContext) {
@@ -717,14 +598,8 @@ Future<bool> _confirm(
       return AlertDialog(
         backgroundColor: AppColors.surface,
         surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-        ),
-        icon: Icon(
-          icon,
-          color: AppColors.primary,
-          size: 32,
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        icon: Icon(icon, color: AppColors.primary, size: 32),
         title: Text(
           title,
           textAlign: TextAlign.center,
@@ -775,18 +650,19 @@ class _EditProfileDialog extends StatefulWidget {
   final String initialPhone;
 
   @override
-  State<_EditProfileDialog> createState() =>
-      _EditProfileDialogState();
+  State<_EditProfileDialog> createState() => _EditProfileDialogState();
 }
 
 class _EditProfileDialogState extends State<_EditProfileDialog> {
   final _formKey = GlobalKey<FormState>();
 
-  late final TextEditingController _nameController =
-  TextEditingController(text: widget.initialName);
+  late final TextEditingController _nameController = TextEditingController(
+    text: widget.initialName,
+  );
 
-  late final TextEditingController _phoneController =
-  TextEditingController(text: widget.initialPhone);
+  late final TextEditingController _phoneController = TextEditingController(
+    text: UsPhone.display(widget.initialPhone),
+  );
 
   @override
   void dispose() {
@@ -798,13 +674,12 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
   void _save() {
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
-    Navigator.pop(
-      context,
-      (
+    Navigator.pop(context, (
       name: _nameController.text.trim(),
-      phone: _phoneController.text.trim(),
-      ),
-    );
+      // Saved as +1XXXXXXXXXX so sign-in by phone matches.
+      phone:
+          UsPhone.toE164(_phoneController.text) ?? _phoneController.text.trim(),
+    ));
   }
 
   @override
@@ -814,13 +689,8 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
     return AlertDialog(
       backgroundColor: AppColors.surface,
       surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-      ),
-      title: Text(
-        'Edit Profile',
-        style: theme.textTheme.titleLarge,
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      title: Text('Edit Profile', style: theme.textTheme.titleLarge),
       content: Form(
         key: _formKey,
         child: SingleChildScrollView(
@@ -852,12 +722,19 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
                 controller: _phoneController,
                 keyboardType: TextInputType.phone,
                 textInputAction: TextInputAction.done,
+                inputFormatters: const [UsPhoneInputFormatter()],
+                autofillHints: const [AutofillHints.telephoneNumberNational],
                 onFieldSubmitted: (_) => _save(),
                 decoration: const InputDecoration(
                   labelText: 'Phone number',
-                  hintText: '+256...',
+                  hintText: UsPhone.example,
                   prefixIcon: Icon(Icons.phone_outlined),
                 ),
+                validator: (value) {
+                  final phone = value?.trim() ?? '';
+                  if (phone.isEmpty || UsPhone.isValid(phone)) return null;
+                  return 'Enter a valid US number, e.g. ${UsPhone.example}';
+                },
               ),
             ],
           ),
@@ -905,6 +782,7 @@ class _ProfileHeaderCard extends StatelessWidget {
     required this.avatarUrl,
     required this.isUploading,
     required this.onTapAvatar,
+    required this.onEdit,
   });
 
   final String fullName;
@@ -912,487 +790,170 @@ class _ProfileHeaderCard extends StatelessWidget {
   final String avatarUrl;
   final bool isUploading;
   final VoidCallback onTapAvatar;
+  final VoidCallback? onEdit;
+
+  static const _navy = Color(0xFF12283D);
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final text = Theme.of(context).textTheme;
     final initials = _initials(fullName);
 
-    Widget fallback() {
-      return Center(
-        child: initials.isNotEmpty && fullName != _defaultName
-            ? Text(
-          initials,
-          style: theme.textTheme.headlineMedium?.copyWith(
-            color: Colors.white,
-            fontWeight: FontWeight.w800,
-          ),
-        )
-            : const Icon(
-          Icons.person_rounded,
-          size: 38,
-          color: Colors.white,
-        ),
-      );
-    }
+    Widget fallback() => Center(
+      child: initials.isNotEmpty && fullName != _defaultName
+          ? Text(
+              initials,
+              style: text.headlineLarge?.copyWith(color: Colors.white),
+            )
+          : const Icon(Icons.person_rounded, size: 44, color: Colors.white),
+    );
 
     return Container(
-      padding: const EdgeInsets.all(26),
+      padding: const EdgeInsets.fromLTRB(20, 26, 20, 22),
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: const Color(0xFF18232E),
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(20),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF1C3850), Color(0xFF0B1622)],
+        ),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              GestureDetector(
-                onTap: onTapAvatar,
-                child: Semantics(
-                  button: true,
-                  label: 'Change profile picture',
-                  child: SizedBox(
-                    width: 92,
-                    height: 92,
-                    child: Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        Positioned.fill(
-                          child: Container(
-                            decoration: const BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: AppColors.primary,
-                            ),
-                            child: ClipOval(
-                              child: avatarUrl.isEmpty
-                                  ? fallback()
-                                  : Image.network(
-                                avatarUrl,
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, __, ___) =>
-                                    fallback(),
-                              ),
-                            ),
-                          ),
-                        ),
-                        if (isUploading)
-                          Positioned.fill(
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: Colors.black.withValues(alpha: 0.55),
-                              ),
-                              child: const Center(
-                                child: SizedBox(
-                                  height: 25,
-                                  width: 25,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2.5,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        Positioned(
-                          right: -2,
-                          bottom: -2,
-                          child: Container(
-                            width: 32,
-                            height: 32,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: Colors.white,
-                              border: Border.all(
-                                color: const Color(0xFF18232E),
-                                width: 2,
-                              ),
-                            ),
-                            child: const Icon(
-                              Icons.camera_alt_rounded,
-                              size: 16,
-                              color: AppColors.primary,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 20),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+          Semantics(
+            button: true,
+            label: avatarUrl.isEmpty
+                ? 'Add a profile picture'
+                : 'Change or remove profile picture',
+            child: GestureDetector(
+              onTap: onTapAvatar,
+              child: SizedBox(
+                width: 104,
+                height: 104,
+                child: Stack(
+                  clipBehavior: Clip.none,
                   children: [
-                    Text(
-                      fullName,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    if (email.isNotEmpty) ...[
-                      const SizedBox(height: 8),
-                      Text(
-                        email,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: Colors.white.withValues(alpha: 0.75),
+                    Positioned.fill(
+                      child: Container(
+                        padding: const EdgeInsets.all(3),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: LinearGradient(
+                            colors: [
+                              AppColors.primaryContainer,
+                              const Color(0xFF8CBDE3),
+                            ],
+                          ),
+                        ),
+                        child: Container(
+                          decoration: const BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: _navy,
+                          ),
+                          child: ClipOval(
+                            child: avatarUrl.isEmpty
+                                ? fallback()
+                                : SkeletonNetworkImage(
+                                    avatarUrl,
+                                    circle: true,
+                                    errorBuilder: (_, _, _) => fallback(),
+                                  ),
+                          ),
                         ),
                       ),
-                    ],
+                    ),
+                    if (isUploading)
+                      Positioned.fill(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: Colors.black.withValues(alpha: 0.55),
+                          ),
+                          child: const Center(
+                            child: SizedBox(
+                              height: 26,
+                              width: 26,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2.5,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    Positioned(
+                      right: 0,
+                      bottom: 0,
+                      child: Container(
+                        width: 34,
+                        height: 34,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: AppColors.primaryContainer,
+                          border: Border.all(color: _navy, width: 3),
+                        ),
+                        child: const Icon(
+                          Icons.camera_alt_rounded,
+                          size: 16,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),
-            ],
+            ),
           ),
-          const SizedBox(height: 24),
-          Divider(
-            color: Colors.white.withValues(alpha: 0.18),
-            height: 1,
+          const SizedBox(height: 16),
+          Text(
+            fullName,
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: text.headlineMedium?.copyWith(color: Colors.white),
+          ),
+          if (email.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              email,
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: text.bodyMedium?.copyWith(
+                color: Colors.white.withValues(alpha: 0.75),
+              ),
+            ),
+          ],
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Text(
+              'SOLDIER NATION MEMBER',
+              style: text.labelSmall?.copyWith(
+                color: const Color(0xFFFFB27A),
+                letterSpacing: 1.3,
+              ),
+            ),
           ),
           const SizedBox(height: 18),
-          Row(
-            children: [
-              const Icon(
-                Icons.camera_alt_outlined,
-                color: AppColors.primaryContainer,
-                size: 18,
-              ),
-              const SizedBox(width: 9),
-              Expanded(
-                child: Text(
-                  avatarUrl.isEmpty
-                      ? 'Add a profile picture (optional)'
-                      : 'Tap your picture to change or remove it',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: Colors.white.withValues(alpha: 0.85),
-                  ),
-                ),
-              ),
-              const Icon(
-                Icons.chevron_right_rounded,
-                color: Colors.white,
-                size: 20,
-              ),
-            ],
+          OutlinedButton.icon(
+            onPressed: onEdit,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: Colors.white,
+              side: BorderSide(color: Colors.white.withValues(alpha: 0.5)),
+              minimumSize: const Size(0, 44),
+              padding: const EdgeInsets.symmetric(horizontal: 22),
+              shape: const StadiumBorder(),
+            ),
+            icon: const Icon(Icons.edit_outlined, size: 18),
+            label: const Text('Edit profile'),
           ),
         ],
-      ),
-    );
-  }
-}
-
-// --------------------------------------------------
-// Personal information card
-// --------------------------------------------------
-
-class _InfoRowData {
-  const _InfoRowData({
-    required this.icon,
-    required this.label,
-    required this.value,
-  });
-
-  final IconData icon;
-  final String label;
-  final String value;
-}
-
-class _InfoCard extends StatelessWidget {
-  const _InfoCard({required this.rows});
-
-  final List<_InfoRowData> rows;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.outlineVariant),
-      ),
-      child: Column(
-        children: [
-          for (var index = 0; index < rows.length; index++) ...[
-            if (index > 0)
-              Divider(
-                height: 1,
-                indent: 20,
-                endIndent: 20,
-                color: AppColors.outlineVariant.withValues(alpha: 0.65),
-              ),
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 20,
-                vertical: 22,
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 50,
-                    height: 50,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFFE5D6),
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Icon(
-                      rows[index].icon,
-                      color: AppColors.primary,
-                      size: 23,
-                    ),
-                  ),
-                  const SizedBox(width: 18),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          rows[index].label,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: AppColors.onSurfaceVariant,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          rows[index].value,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: AppColors.onSurface,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-// --------------------------------------------------
-// Account action tile
-// --------------------------------------------------
-
-class _ActionTile extends StatelessWidget {
-  const _ActionTile({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-    this.loading = false,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final VoidCallback? onTap;
-  final bool loading;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
-      child: Material(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(18),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(18),
-          child: Ink(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 20,
-              vertical: 22,
-            ),
-            decoration: BoxDecoration(
-              border: Border.all(color: AppColors.outlineVariant),
-              borderRadius: BorderRadius.circular(18),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 54,
-                  height: 54,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFFE5D6),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Icon(
-                    icon,
-                    color: AppColors.primary,
-                    size: 26,
-                  ),
-                ),
-                const SizedBox(width: 18),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          color: AppColors.onSurface,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 5),
-                      Text(
-                        subtitle,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: AppColors.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 10),
-                if (loading)
-                  const SizedBox(
-                    height: 21,
-                    width: 21,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                else
-                  const Icon(
-                    Icons.arrow_forward_ios_rounded,
-                    size: 17,
-                    color: AppColors.onSurfaceVariant,
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// --------------------------------------------------
-// Bottom navigation
-// --------------------------------------------------
-
-class _ProfileBottomNav extends StatelessWidget {
-  const _ProfileBottomNav();
-
-  void _comingSoon(BuildContext context, String feature) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text('$feature will be available soon.'),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-  }
-
-  void _onSelected(BuildContext context, int index) {
-    switch (index) {
-      case 0:
-        context.go(Routes.home);
-        break;
-      case 1:
-        _comingSoon(context, 'Games');
-        break;
-      case 2:
-        _comingSoon(context, 'News');
-        break;
-      case 3:
-        context.go(Routes.roster);
-        break;
-      case 4:
-        break;
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        border: Border(
-          top: BorderSide(
-            color: AppColors.outlineVariant.withValues(alpha: 0.6),
-          ),
-        ),
-      ),
-      child: NavigationBarTheme(
-        data: NavigationBarThemeData(
-          backgroundColor: AppColors.surface,
-          surfaceTintColor: Colors.transparent,
-          elevation: 0,
-          height: 72,
-          indicatorColor: const Color(0xFFFFE5D6),
-          iconTheme: WidgetStateProperty.resolveWith((states) {
-            final selected = states.contains(WidgetState.selected);
-
-            return IconThemeData(
-              size: 26,
-              color: selected
-                  ? AppColors.primary
-                  : AppColors.onSurfaceVariant,
-            );
-          }),
-          labelTextStyle: WidgetStateProperty.resolveWith((states) {
-            final selected = states.contains(WidgetState.selected);
-
-            return theme.textTheme.labelMedium?.copyWith(
-              color: selected
-                  ? AppColors.primary
-                  : AppColors.onSurfaceVariant,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-            );
-          }),
-        ),
-        child: NavigationBar(
-          selectedIndex: 4,
-          onDestinationSelected: (index) {
-            _onSelected(context, index);
-          },
-          destinations: const [
-            NavigationDestination(
-              icon: Icon(Icons.home_outlined),
-              selectedIcon: Icon(Icons.home),
-              label: 'Home',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.sports_basketball_outlined),
-              selectedIcon: Icon(Icons.sports_basketball),
-              label: 'Games',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.article_outlined),
-              selectedIcon: Icon(Icons.article),
-              label: 'News',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.groups_outlined),
-              selectedIcon: Icon(Icons.groups),
-              label: 'Team',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.person_outline),
-              selectedIcon: Icon(Icons.person),
-              label: 'Profile',
-            ),
-          ],
-        ),
       ),
     );
   }

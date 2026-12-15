@@ -1,8 +1,9 @@
-
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
+import 'package:country_picker/country_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -11,22 +12,24 @@ import '../../../app/theme/app_colors.dart';
 import '../../../shared/widgets/form_widgets.dart';
 import '../password_strength.dart';
 import '../services/auth_service.dart';
+import '../../../shared/utils/us_phone.dart';
+import '../../../shared/widgets/photo_header.dart';
 
 // Screen palette, mapped onto the app's design system.
 class _Court {
-  static const Color floor = AppColors.onSurface;
-  static const Color floorLight = Color(0xFF203140);
+  static const Color floor = Color(0xFF05080D); // dark court floor
+  static const Color floorLight = Color(0xFF16273B);
 
-  static const Color orange = AppColors.primaryContainer;
-  static const Color orangeDark = AppColors.primary;
-  static const Color line = AppColors.surface;
-  static const Color sheet = AppColors.surface;
-  static const Color field = AppColors.surfaceContainerLowest;
-  static const Color border = AppColors.outlineVariant;
-  static const Color ink = AppColors.onSurface;
-  static const Color muted = AppColors.onSurfaceVariant;
-  static const Color hint = AppColors.outline;
-  static const Color success = AppColors.secondary;
+  static Color get orange => AppColors.primaryContainer;
+  static Color get orangeDark => AppColors.primary;
+  static const Color line = Colors.white; // headline text and court lines
+  static Color get sheet => AppColors.surface;
+  static Color get field => AppColors.surfaceContainerLowest;
+  static Color get border => AppColors.outlineVariant;
+  static Color get ink => AppColors.onSurface;
+  static Color get muted => AppColors.onSurfaceVariant;
+  static Color get hint => AppColors.outline;
+  static Color get success => AppColors.secondary;
 }
 
 class RegisterScreen extends StatefulWidget {
@@ -43,6 +46,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _lastNameController = TextEditingController();
   final _emailController = TextEditingController();
   final _phoneController = TextEditingController();
+  Country _country = Country.parse('US');
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
 
@@ -53,16 +57,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
   bool _acceptedTerms = false;
   bool _isLoading = false;
 
-  late final TapGestureRecognizer _termsTap =
-  TapGestureRecognizer()
+  late final TapGestureRecognizer _termsTap = TapGestureRecognizer()
     ..onTap = () {
       if (!_isLoading) {
         context.push(Routes.terms);
       }
     };
 
-  late final TapGestureRecognizer _privacyTap =
-  TapGestureRecognizer()
+  late final TapGestureRecognizer _privacyTap = TapGestureRecognizer()
     ..onTap = () {
       if (!_isLoading) {
         context.push(Routes.privacy);
@@ -91,23 +93,80 @@ class _RegisterScreenState extends State<RegisterScreen> {
   // Input helpers
   // --------------------------------------------------
 
-  String _normalizePhone(String value) {
-    return value.replaceAll(RegExp(r'[\s()-]'), '');
+  /// The phone number as Supabase stores it (+1XXXXXXXXXX for US).
+  bool get _isUs => _country.phoneCode == '1';
+
+  String _normalizePhone(String value) =>
+      IntlPhone.toE164(_country.phoneCode, value) ??
+      '+${_country.phoneCode}${value.replaceAll(RegExp(r'\D'), '')}';
+
+  bool _isValidPhone(String value) =>
+      IntlPhone.isValid(_country.phoneCode, value);
+
+  void _pickCountry() {
+    FocusScope.of(context).unfocus();
+    showCountryPicker(
+      context: context,
+      showPhoneCode: true,
+      favorite: const ['US', 'CA', 'GB'],
+      countryListTheme: CountryListThemeData(
+        bottomSheetHeight: MediaQuery.sizeOf(context).height * 0.75,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+        backgroundColor: AppColors.surface,
+        textStyle: TextStyle(color: AppColors.onSurface, fontSize: 15),
+        searchTextStyle: TextStyle(color: AppColors.onSurface),
+        inputDecoration: InputDecoration(
+          hintText: 'Search country or code',
+          prefixIcon: const Icon(Icons.search_rounded),
+          isDense: true,
+        ),
+      ),
+      onSelect: (country) {
+        if (country.countryCode == _country.countryCode) return;
+        setState(() {
+          _country = country;
+          _phoneController.clear();
+        });
+      },
+    );
   }
 
-  bool _isValidPhone(String value) {
-    final phone = _normalizePhone(value);
-    final digits = phone.replaceAll(RegExp(r'\D'), '');
-
-    if (digits.length < 7 || digits.length > 15) {
-      return false;
-    }
-
-    if (phone.startsWith('+')) {
-      return RegExp(r'^\+[1-9]\d{6,14}$').hasMatch(phone);
-    }
-
-    return RegExp(r'^\d{7,15}$').hasMatch(phone);
+  /// "🇺🇸 +1 ▾" button inside the phone field.
+  Widget _countryButton() {
+    return Semantics(
+      button: true,
+      label:
+          'Country code, ${_country.name}, plus ${_country.phoneCode}. '
+          'Tap to change.',
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: _isLoading ? null : _pickCountry,
+        borderRadius: const BorderRadius.horizontal(left: Radius.circular(14)),
+        child: Container(
+          padding: const EdgeInsets.only(left: 12, right: 8),
+          margin: const EdgeInsets.only(right: 8),
+          decoration: BoxDecoration(
+            border: Border(right: BorderSide(color: _Court.border)),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(_country.flagEmoji, style: const TextStyle(fontSize: 20)),
+              const SizedBox(width: 6),
+              Text(
+                '+${_country.phoneCode}',
+                style: TextStyle(
+                  color: _Court.ink,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              Icon(Icons.arrow_drop_down_rounded, color: _Court.hint),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   // --------------------------------------------------
@@ -165,10 +224,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         context.go(
           Uri(
             path: Routes.verifyOtp,
-            queryParameters: {
-              'email': email,
-              'purpose': 'register',
-            },
+            queryParameters: {'email': email, 'purpose': 'register'},
           ).toString(),
         );
         return;
@@ -182,20 +238,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
       debugPrint('SUPABASE AUTH ERROR: ${e.message}');
       debugPrint('SUPABASE AUTH STATUS: ${e.statusCode}');
 
-      _showRegistrationMessage(
-        _registrationError(e.message),
-        isError: true,
-      );
+      _showRegistrationMessage(_registrationError(e.message), isError: true);
     } catch (e, stackTrace) {
       if (!mounted) return;
 
       debugPrint('REGISTRATION ERROR: $e');
       debugPrint('REGISTRATION STACK TRACE: $stackTrace');
 
-      _showRegistrationMessage(
-        _registrationError(e.toString()),
-        isError: true,
-      );
+      _showRegistrationMessage(_registrationError(e.toString()), isError: true);
     } finally {
       if (mounted) {
         setState(() {
@@ -209,10 +259,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   // Registration messages
   // --------------------------------------------------
 
-  void _showRegistrationMessage(
-      String message, {
-        bool isError = false,
-      }) {
+  void _showRegistrationMessage(String message, {bool isError = false}) {
     if (!mounted) return;
 
     ScaffoldMessenger.of(context).showSnackBar(
@@ -244,8 +291,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       return 'Email delivery failed. Check your Supabase SMTP configuration. Details: $message';
     }
 
-    if (error.contains('rate limit') ||
-        error.contains('too many requests')) {
+    if (error.contains('rate limit') || error.contains('too many requests')) {
       return 'Too many attempts. Please wait before trying again. Details: $message';
     }
 
@@ -253,8 +299,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       return 'Password error: $message';
     }
 
-    if (error.contains('invalid email') ||
-        error.contains('email address')) {
+    if (error.contains('invalid email') || error.contains('email address')) {
       return 'Email error: $message';
     }
 
@@ -279,48 +324,27 @@ class _RegisterScreenState extends State<RegisterScreen> {
     required String hint,
     required IconData icon,
     Widget? suffix,
+    Widget? prefix,
   }) {
-    OutlineInputBorder border(
-        Color color, [
-          double width = 1,
-        ]) {
+    OutlineInputBorder border(Color color, [double width = 1]) {
       return OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(
-          color: color,
-          width: width,
-        ),
+        borderSide: BorderSide(color: color, width: width),
       );
     }
 
     return InputDecoration(
       hintText: hint,
-      hintStyle: const TextStyle(
-        color: _Court.hint,
-        fontSize: 13.5,
-      ),
-      prefixIcon: Icon(
-        icon,
-        color: _Court.hint,
-        size: 20,
-      ),
-      prefixIconConstraints: const BoxConstraints(
-        minWidth: 40,
-        minHeight: 40,
-      ),
+      hintStyle: TextStyle(color: _Court.hint, fontSize: 13.5),
+      prefixIcon: prefix ?? Icon(icon, color: _Court.hint, size: 20),
+      prefixIconConstraints: const BoxConstraints(minWidth: 40, minHeight: 40),
       suffixIcon: suffix,
-      suffixIconConstraints: const BoxConstraints(
-        minWidth: 40,
-        minHeight: 40,
-      ),
+      suffixIconConstraints: const BoxConstraints(minWidth: 40, minHeight: 40),
       filled: true,
       fillColor: _Court.field,
       isDense: true,
       errorMaxLines: 3,
-      contentPadding: const EdgeInsets.symmetric(
-        vertical: 16,
-        horizontal: 10,
-      ),
+      contentPadding: const EdgeInsets.symmetric(vertical: 16, horizontal: 10),
       enabledBorder: border(_Court.border),
       focusedBorder: border(_Court.orange, 2),
       errorBorder: border(AppColors.error),
@@ -328,18 +352,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
     );
   }
 
-  Widget _visibilityToggle(
-      bool obscured,
-      VoidCallback onTap,
-      ) {
+  Widget _visibilityToggle(bool obscured, VoidCallback onTap) {
     return IconButton(
       tooltip: obscured ? 'Show password' : 'Hide password',
       onPressed: _isLoading ? null : onTap,
       padding: EdgeInsets.zero,
       icon: Icon(
-        obscured
-            ? Icons.visibility_outlined
-            : Icons.visibility_off_outlined,
+        obscured ? Icons.visibility_outlined : Icons.visibility_off_outlined,
         color: _Court.hint,
         size: 20,
       ),
@@ -353,79 +372,69 @@ class _RegisterScreenState extends State<RegisterScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final keyboardOpen =
-        MediaQuery.of(context).viewInsets.bottom > 0;
+    final keyboardOpen = MediaQuery.of(context).viewInsets.bottom > 0;
 
-    return Scaffold(
-      backgroundColor: _Court.floor,
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          final wide = constraints.maxWidth >= 900;
+    // Header is always dark (court or photo), so the phone's clock and
+    // battery icons stay white in both themes.
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        backgroundColor: _Court.floor,
+        body: LayoutBuilder(
+          builder: (context, constraints) {
+            final wide = constraints.maxWidth >= 900;
 
-          if (wide) {
-            return Row(
-              children: [
-                Expanded(
-                  flex: 5,
-                  child: _buildHeroPanel(theme),
-                ),
-                Expanded(
-                  flex: 6,
-                  child: _buildSheet(
-                    theme,
-                    wide: true,
-                    keyboardOpen: keyboardOpen,
+            if (wide) {
+              return Row(
+                children: [
+                  Expanded(flex: 5, child: _buildHeroPanel(theme)),
+                  Expanded(
+                    flex: 6,
+                    child: _buildSheet(
+                      theme,
+                      wide: true,
+                      keyboardOpen: keyboardOpen,
+                    ),
                   ),
-                ),
-              ],
-            );
-          }
+                ],
+              );
+            }
 
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (!keyboardOpen) _buildCompactHero(theme),
-              Expanded(
-                child: _buildSheet(
-                  theme,
-                  wide: false,
-                  keyboardOpen: keyboardOpen,
-                ),
+            // Texture behind everything too, so the sheet's rounded top
+            // corners show leather, not a dark gap.
+            return DecoratedBox(
+              // Matches the dark lower half of the ball photo, so the
+              // sheet's rounded top corners blend in.
+              decoration: const BoxDecoration(color: Colors.black),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (!keyboardOpen) _buildCompactHero(theme),
+                  Expanded(
+                    child: _buildSheet(
+                      theme,
+                      wide: false,
+                      keyboardOpen: keyboardOpen,
+                    ),
+                  ),
+                ],
               ),
-            ],
-          );
-        },
+            );
+          },
+        ),
       ),
     );
   }
 
+  /// The team logo.
   Widget _badge(double size) {
-    return Container(
+    return Image.asset(
+      'assets/images/logo.png',
       width: size,
       height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            _Court.orange,
-            _Court.orangeDark,
-          ],
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: _Court.orange.withValues(alpha: 0.45),
-            blurRadius: size / 3,
-            offset: Offset(0, size / 8),
-          ),
-        ],
-      ),
-      child: Icon(
-        Icons.sports_basketball,
-        size: size * 0.6,
-        color: AppColors.onPrimary,
-      ),
+      cacheWidth: (size * MediaQuery.devicePixelRatioOf(context)).round(),
+      filterQuality: FilterQuality.medium,
+      semanticLabel: 'DMV Soldiers logo',
     );
   }
 
@@ -433,10 +442,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     gradient: LinearGradient(
       begin: Alignment.topCenter,
       end: Alignment.bottomCenter,
-      colors: [
-        _Court.floorLight,
-        _Court.floor,
-      ],
+      colors: [_Court.floorLight, _Court.floor],
     ),
   );
 
@@ -446,22 +452,37 @@ class _RegisterScreenState extends State<RegisterScreen> {
       decoration: _heroDecoration,
       child: Stack(
         children: [
+          // Basketball leather, slightly darkened so white text reads.
           Positioned.fill(
-            child: ClipRect(
-              child: CustomPaint(
-                painter: _CourtPainter(),
+            child: Image.asset(
+              TeamPhotos.ballSpotlight,
+              fit: BoxFit.cover,
+              // Show the top of the ball, where the light hits it.
+              alignment: const Alignment(0, -0.05),
+              excludeFromSemantics: true,
+            ),
+          ),
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.black.withValues(alpha: 0.35),
+                    Colors.black.withValues(alpha: 0.15),
+                  ],
+                ),
               ),
             ),
+          ),
+          Positioned.fill(
+            child: ClipRect(child: CustomPaint(painter: _CourtPainter())),
           ),
           SafeArea(
             bottom: false,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                4,
-                4,
-                20,
-                22,
-              ),
+              padding: const EdgeInsets.fromLTRB(4, 4, 20, 22),
               child: Row(
                 children: [
                   IconButton(
@@ -474,7 +495,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       color: _Court.line,
                     ),
                   ),
-                  _badge(46),
+                  _badge(54),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Column(
@@ -515,12 +536,32 @@ class _RegisterScreenState extends State<RegisterScreen> {
       decoration: _heroDecoration,
       child: Stack(
         children: [
+          // Basketball leather, slightly darkened so white text reads.
           Positioned.fill(
-            child: ClipRect(
-              child: CustomPaint(
-                painter: _CourtPainter(),
+            child: Image.asset(
+              TeamPhotos.ballSpotlight,
+              fit: BoxFit.cover,
+              // Show the top of the ball, where the light hits it.
+              alignment: const Alignment(0, -0.05),
+              excludeFromSemantics: true,
+            ),
+          ),
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.black.withValues(alpha: 0.35),
+                    Colors.black.withValues(alpha: 0.15),
+                  ],
+                ),
               ),
             ),
+          ),
+          Positioned.fill(
+            child: ClipRect(child: CustomPaint(painter: _CourtPainter())),
           ),
           SafeArea(
             child: Padding(
@@ -545,13 +586,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 32,
-                          ),
+                          padding: const EdgeInsets.symmetric(horizontal: 32),
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              _badge(112),
+                              _badge(150),
                               const SizedBox(height: 28),
                               Text(
                                 'Join the team',
@@ -590,23 +629,18 @@ class _RegisterScreenState extends State<RegisterScreen> {
   // --------------------------------------------------
 
   Widget _buildSheet(
-      ThemeData theme, {
-        required bool wide,
-        required bool keyboardOpen,
-      }) {
+    ThemeData theme, {
+    required bool wide,
+    required bool keyboardOpen,
+  }) {
     final radius = wide
-        ? const BorderRadius.horizontal(
-      left: Radius.circular(32),
-    )
-        : const BorderRadius.vertical(
-      top: Radius.circular(32),
-    );
+        ? const BorderRadius.horizontal(left: Radius.circular(32))
+        : const BorderRadius.vertical(top: Radius.circular(32));
 
-    return Container(
-      decoration: BoxDecoration(
-        color: _Court.sheet,
-        borderRadius: radius,
-      ),
+    // Material (not a coloured box) so the checkbox's tap ripple shows.
+    return Material(
+      color: _Court.sheet,
+      borderRadius: radius,
       child: SafeArea(
         top: wide,
         child: LayoutBuilder(
@@ -621,10 +655,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
             final form = SizedBox(
               width: formWidth,
-              child: _buildForm(
-                theme,
-                sideBySide: formWidth >= 300,
-              ),
+              child: _buildForm(theme, sideBySide: formWidth >= 300),
             );
 
             if (keyboardOpen) {
@@ -645,10 +676,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 vertical: verticalPadding,
               ),
               child: Center(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: form,
-                ),
+                child: FittedBox(fit: BoxFit.scaleDown, child: form),
               ),
             );
           },
@@ -662,19 +690,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   // Two fields side by side or stacked on narrow screens.
-  Widget _pair(
-      Widget first,
-      Widget second, {
-        required bool sideBySide,
-      }) {
+  Widget _pair(Widget first, Widget second, {required bool sideBySide}) {
     if (!sideBySide) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          first,
-          _gap(),
-          second,
-        ],
+        children: [first, _gap(), second],
       );
     }
 
@@ -692,10 +712,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   // Registration form
   // --------------------------------------------------
 
-  Widget _buildForm(
-      ThemeData theme, {
-        required bool sideBySide,
-      }) {
+  Widget _buildForm(ThemeData theme, {required bool sideBySide}) {
     final firstNameField = LabeledField(
       label: 'First name',
       child: TextFormField(
@@ -703,9 +720,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         enabled: !_isLoading,
         textCapitalization: TextCapitalization.words,
         textInputAction: TextInputAction.next,
-        autofillHints: const [
-          AutofillHints.givenName,
-        ],
+        autofillHints: const [AutofillHints.givenName],
         decoration: _fieldDecoration(
           hint: 'Enter first name',
           icon: Icons.person_outline,
@@ -727,9 +742,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         enabled: !_isLoading,
         textCapitalization: TextCapitalization.words,
         textInputAction: TextInputAction.next,
-        autofillHints: const [
-          AutofillHints.familyName,
-        ],
+        autofillHints: const [AutofillHints.familyName],
         decoration: _fieldDecoration(
           hint: 'Enter last name',
           icon: Icons.person_outline,
@@ -751,12 +764,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
         enabled: !_isLoading,
         keyboardType: TextInputType.phone,
         textInputAction: TextInputAction.next,
-        autofillHints: const [
-          AutofillHints.telephoneNumber,
+        autofillHints: const [AutofillHints.telephoneNumberNational],
+        inputFormatters: [
+          _isUs
+              ? const UsPhoneInputFormatter()
+              : const DigitsPhoneInputFormatter(),
         ],
         decoration: _fieldDecoration(
-          hint: 'e.g. +256 772 123 456',
+          hint: _isUs ? UsPhone.example : 'Phone number',
           icon: Icons.phone_outlined,
+          prefix: _countryButton(),
         ),
         validator: (value) {
           if (value == null || value.trim().isEmpty) {
@@ -764,7 +781,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
           }
 
           if (!_isValidPhone(value)) {
-            return 'Enter a valid phone number';
+            return _country.countryCode == 'US'
+                ? 'Enter a valid US number, e.g. ${UsPhone.example}'
+                : 'Enter a valid ${_country.name} phone number';
           }
 
           return null;
@@ -779,9 +798,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         enabled: !_isLoading,
         keyboardType: TextInputType.emailAddress,
         textInputAction: TextInputAction.next,
-        autofillHints: const [
-          AutofillHints.email,
-        ],
+        autofillHints: const [AutofillHints.email],
         decoration: _fieldDecoration(
           hint: 'Enter email address',
           icon: Icons.email_outlined,
@@ -815,14 +832,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
         decoration: _fieldDecoration(
           hint: 'Create password',
           icon: Icons.lock_outline,
-          suffix: _visibilityToggle(
-            _obscurePassword,
-                () {
-              setState(() {
-                _obscurePassword = !_obscurePassword;
-              });
-            },
-          ),
+          suffix: _visibilityToggle(_obscurePassword, () {
+            setState(() {
+              _obscurePassword = !_obscurePassword;
+            });
+          }),
         ),
         validator: (value) {
           if (value == null || value.isEmpty) {
@@ -849,14 +863,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
         decoration: _fieldDecoration(
           hint: 'Repeat password',
           icon: Icons.lock_outline,
-          suffix: _visibilityToggle(
-            _obscureConfirmPassword,
-                () {
-              setState(() {
-                _obscureConfirmPassword = !_obscureConfirmPassword;
-              });
-            },
-          ),
+          suffix: _visibilityToggle(_obscureConfirmPassword, () {
+            setState(() {
+              _obscureConfirmPassword = !_obscureConfirmPassword;
+            });
+          }),
         ),
         validator: (value) {
           if (value == null || value.isEmpty) {
@@ -888,47 +899,29 @@ class _RegisterScreenState extends State<RegisterScreen> {
           const SizedBox(height: 4),
           Text(
             'It takes a minute. Then you are in the huddle.',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: _Court.muted,
-            ),
+            style: theme.textTheme.bodySmall?.copyWith(color: _Court.muted),
           ),
           _gap(16),
 
-          _pair(
-            firstNameField,
-            lastNameField,
-            sideBySide: sideBySide,
-          ),
+          _pair(firstNameField, lastNameField, sideBySide: sideBySide),
           _gap(),
 
-          _pair(
-            phoneField,
-            emailField,
-            sideBySide: sideBySide,
-          ),
+          // Full width: the country code needs the room.
+          phoneField,
+          _gap(),
+          emailField,
           _gap(),
 
-          _pair(
-            passwordField,
-            confirmField,
-            sideBySide: sideBySide,
-          ),
+          _pair(passwordField, confirmField, sideBySide: sideBySide),
           _gap(12),
 
           // Password requirements.
           Container(
-            padding: const EdgeInsets.fromLTRB(
-              12,
-              10,
-              12,
-              8,
-            ),
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
             decoration: BoxDecoration(
               color: _Court.orange.withValues(alpha: 0.07),
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: _Court.orange.withValues(alpha: 0.18),
-              ),
+              border: Border.all(color: _Court.orange.withValues(alpha: 0.18)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -971,10 +964,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
             onChanged: _isLoading
                 ? null
                 : (value) {
-              setState(() {
-                _acceptedTerms = value ?? false;
-              });
-            },
+                    setState(() {
+                      _acceptedTerms = value ?? false;
+                    });
+                  },
             controlAffinity: ListTileControlAffinity.leading,
             contentPadding: EdgeInsets.zero,
             dense: true,
@@ -986,29 +979,24 @@ class _RegisterScreenState extends State<RegisterScreen> {
             ),
             title: Text.rich(
               TextSpan(
-                style: const TextStyle(
-                  fontSize: 12.5,
-                  color: _Court.ink,
-                ),
+                style: TextStyle(fontSize: 12.5, color: _Court.ink),
                 children: [
-                  const TextSpan(text: 'I agree to the '),
+                  const TextSpan(text: 'I am 13 or older and agree to the '),
                   TextSpan(
                     text: 'Terms of Service',
                     recognizer: _termsTap,
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: _Court.orangeDark,
                       fontWeight: FontWeight.w800,
-                      decoration: TextDecoration.underline,
                     ),
                   ),
                   const TextSpan(text: ' and '),
                   TextSpan(
                     text: 'Privacy Policy',
                     recognizer: _privacyTap,
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: _Court.orangeDark,
                       fontWeight: FontWeight.w800,
-                      decoration: TextDecoration.underline,
                     ),
                   ),
                   const TextSpan(text: '.'),
@@ -1027,40 +1015,36 @@ class _RegisterScreenState extends State<RegisterScreen> {
               style: FilledButton.styleFrom(
                 backgroundColor: _Court.orange,
                 foregroundColor: AppColors.onPrimary,
-                disabledBackgroundColor:
-                _Court.orange.withValues(alpha: 0.6),
+                disabledBackgroundColor: _Court.orange.withValues(alpha: 0.6),
                 elevation: 0,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
                 ),
               ),
               child: _isLoading
-                  ? const SizedBox(
-                height: 22,
-                width: 22,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: AppColors.onPrimary,
-                ),
-              )
+                  ? SizedBox(
+                      height: 22,
+                      width: 22,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: AppColors.onPrimary,
+                      ),
+                    )
                   : const Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.sports_basketball,
-                    size: 22,
-                  ),
-                  SizedBox(width: 10),
-                  Text(
-                    'Create account',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 0.5,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.sports_basketball, size: 22),
+                        SizedBox(width: 10),
+                        Text(
+                          'Create account',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 0.5,
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                ],
-              ),
             ),
           ),
 
@@ -1082,12 +1066,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 onPressed: _isLoading
                     ? null
                     : () {
-                  context.go(Routes.signIn);
-                },
+                        context.go(Routes.signIn);
+                      },
                 style: TextButton.styleFrom(
                   visualDensity: VisualDensity.compact,
                 ),
-                child: const Text(
+                child: Text(
                   'Sign in',
                   style: TextStyle(
                     color: _Court.orangeDark,
@@ -1108,10 +1092,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 // --------------------------------------------------
 
 class _PasswordRule extends StatelessWidget {
-  const _PasswordRule({
-    required this.text,
-    required this.passed,
-  });
+  const _PasswordRule({required this.text, required this.passed});
 
   final String text;
   final bool passed;
@@ -1156,43 +1137,25 @@ class _CourtPainter extends CustomPainter {
     final h = size.height;
     final cx = w * 0.78;
 
-    final keyWidth = math.min(
-      math.min(w * 0.34, 170.0),
-      h * 0.9,
-    );
+    final keyWidth = math.min(math.min(w * 0.34, 170.0), h * 0.9);
 
     final keyHeight = h * 0.85;
 
     canvas.drawRect(
-      Rect.fromLTWH(
-        cx - keyWidth / 2,
-        0,
-        keyWidth,
-        keyHeight,
-      ),
+      Rect.fromLTWH(cx - keyWidth / 2, 0, keyWidth, keyHeight),
       paint,
     );
 
-    canvas.drawCircle(
-      Offset(cx, keyHeight),
-      keyWidth / 2,
-      paint,
-    );
+    canvas.drawCircle(Offset(cx, keyHeight), keyWidth / 2, paint);
 
     final basket = Offset(cx, h * 0.08);
 
-    final radius = math.min(
-      math.min(w * 0.42, 240.0),
-      h * 1.6,
-    );
+    final radius = math.min(math.min(w * 0.42, 240.0), h * 1.6);
 
     const edge = 0.18;
 
     canvas.drawArc(
-      Rect.fromCircle(
-        center: basket,
-        radius: radius,
-      ),
+      Rect.fromCircle(center: basket, radius: radius),
       edge,
       math.pi - 2 * edge,
       false,
@@ -1202,23 +1165,11 @@ class _CourtPainter extends CustomPainter {
     final dx = radius * math.cos(edge);
     final dy = basket.dy + radius * math.sin(edge);
 
-    canvas.drawLine(
-      Offset(cx - dx, dy),
-      Offset(cx - dx, 0),
-      paint,
-    );
+    canvas.drawLine(Offset(cx - dx, dy), Offset(cx - dx, 0), paint);
 
-    canvas.drawLine(
-      Offset(cx + dx, dy),
-      Offset(cx + dx, 0),
-      paint,
-    );
+    canvas.drawLine(Offset(cx + dx, dy), Offset(cx + dx, 0), paint);
 
-    canvas.drawCircle(
-      basket,
-      9,
-      paint,
-    );
+    canvas.drawCircle(basket, 9, paint);
   }
 
   @override

@@ -1,4 +1,7 @@
+import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
+
+import 'main_shell.dart';
 
 // Onboarding
 import '../features/onboarding/OnboardingScreen.dart';
@@ -13,6 +16,7 @@ import '../features/auth/screens/reset_password_screen.dart';
 
 // Home
 import '../features/home/screens/home_screen.dart';
+import '../features/news/screens/news_screen.dart';
 
 // Profile
 import '../features/profile/screens/profile_screen.dart';
@@ -43,6 +47,7 @@ abstract final class Routes {
 
   // Main application
   static const String home = '/home';
+  static const String news = '/news';
   static const String notifications = '/notifications';
 
   // Team
@@ -119,23 +124,57 @@ final GoRouter appRouter = GoRouter(
     ),
 
     // MAIN APPLICATION
-    GoRoute(path: Routes.home, builder: (context, state) => const HomeScreen()),
 
+    // The five main tabs share one tab bar that stays on screen.
+    StatefulShellRoute.indexedStack(
+      builder: (context, state, navigationShell) =>
+          MainShell(navigationShell: navigationShell),
+      branches: [
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: Routes.home,
+              builder: (context, state) => const HomeScreen(),
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: Routes.games,
+              builder: (context, state) => const GamesScreen(),
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: Routes.news,
+              builder: (context, state) => const NewsScreen(),
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: Routes.roster,
+              builder: (context, state) => const RosterScreen(),
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: Routes.profile,
+              builder: (context, state) => const ProfileScreen(),
+            ),
+          ],
+        ),
+      ],
+    ),
     GoRoute(
       path: Routes.notifications,
       builder: (context, state) => const NotificationsScreen(),
-    ),
-
-    // TEAM
-    GoRoute(
-      path: Routes.roster,
-      builder: (context, state) => const RosterScreen(),
-    ),
-
-    // GAMES
-    GoRoute(
-      path: Routes.games,
-      builder: (context, state) => const GamesScreen(),
     ),
 
     // SPONSORS
@@ -151,11 +190,6 @@ final GoRouter appRouter = GoRouter(
     ),
 
     // PROFILE
-    GoRoute(
-      path: Routes.profile,
-      builder: (context, state) => const ProfileScreen(),
-    ),
-
     GoRoute(
       path: Routes.accountSettings,
       builder: (context, state) => const AccountSettingsScreen(),
@@ -173,3 +207,20 @@ final GoRouter appRouter = GoRouter(
     ),
   ],
 );
+
+/// Opens [route] the right way: the five main tabs switch tabs (keeping the
+/// tab bar), every other page opens on top with a back button.
+void openRoute(BuildContext context, String route) {
+  const tabs = {
+    Routes.home,
+    Routes.games,
+    Routes.news,
+    Routes.roster,
+    Routes.profile,
+  };
+  if (tabs.contains(route)) {
+    context.go(route);
+  } else {
+    context.push(route);
+  }
+}

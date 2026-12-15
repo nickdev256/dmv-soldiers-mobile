@@ -1,9 +1,12 @@
+import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../../app/theme/app_colors.dart';
+import '../../../shared/utils/links.dart';
 
+/// The next DMV Soldiers game: both teams, a live countdown, when and
+/// where, and buttons for tickets and the live stream.
 class NextGameCard extends StatelessWidget {
   const NextGameCard({
     super.key,
@@ -22,54 +25,12 @@ class NextGameCard extends StatelessWidget {
   final String? ticketUrl;
   final String? liveUrl;
 
-  Future<void> _openLink(BuildContext context, String? url) async {
-    if (url == null || url.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('This link has not been configured yet.'),
-        ),
-      );
-      return;
-    }
-
-    final uri = Uri.tryParse(url);
-
-    if (uri == null ||
-        !uri.hasScheme ||
-        !['http', 'https'].contains(uri.scheme)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('The supplied link is invalid.'),
-        ),
-      );
-      return;
-    }
-
-    try {
-      final launched = await launchUrl(
-        uri,
-        mode: LaunchMode.externalApplication,
-      );
-
-      if (!launched && context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Unable to open this link.')),
-        );
-      }
-    } catch (_) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Unable to open this link.')),
-        );
-      }
-    }
-  }
-
   String _formattedDate() {
     if (gameDate == null) return 'Date to be announced';
 
+    // US order: Friday, December 18, 2026
     return '${_weekday(gameDate!.weekday)}, '
-        '${gameDate!.day} ${_month(gameDate!.month)} '
+        '${_month(gameDate!.month)} ${gameDate!.day}, '
         '${gameDate!.year}';
   }
 
@@ -104,274 +65,374 @@ class NextGameCard extends StatelessWidget {
     return months[month - 1];
   }
 
-  String _countdown() {
-    if (gameDate == null) return 'FIXTURE NOT CONFIRMED';
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final hasDate = gameDate != null;
 
-    final difference = gameDate!.difference(DateTime.now());
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.outlineVariant),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Orange strip: what this card is and its status.
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+            color: AppColors.primaryContainer,
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.sports_basketball_rounded,
+                  color: Colors.white,
+                  size: 18,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'NEXT GAME',
+                    style: text.labelMedium?.copyWith(
+                      color: Colors.white,
+                      letterSpacing: 1.4,
+                    ),
+                  ),
+                ),
+                Text(
+                  hasDate ? _shortDate(gameDate!) : 'SCHEDULE PENDING',
+                  style: text.labelMedium?.copyWith(
+                    color: Colors.white,
+                    letterSpacing: 1.1,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 20, 16, 18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Expanded(
+                      child: _Team(
+                        name: 'DMV SOLDIERS',
+                        tag: 'HOME',
+                        badge: _LogoBadge(),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 22),
+                      child: Text(
+                        'VS',
+                        style: text.headlineMedium?.copyWith(
+                          color: AppColors.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: _Team(
+                        name: opponent,
+                        tag: 'AWAY',
+                        badge: _InitialsBadge(name: opponent),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 20),
+                if (hasDate)
+                  _Countdown(gameDate: gameDate!)
+                else
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.surfaceContainerLow,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.event_available_rounded,
+                          color: AppColors.secondary,
+                          size: 20,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'The schedule is coming soon. We will remind '
+                            'you before tip-off.',
+                            style: text.bodySmall,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                const SizedBox(height: 16),
+                _InfoLine(
+                  icon: Icons.calendar_today_rounded,
+                  text: _formattedDate(),
+                ),
+                _InfoLine(icon: Icons.schedule_rounded, text: gameTime),
+                _InfoLine(icon: Icons.location_on_outlined, text: venue),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton.icon(
+                        onPressed: () => openExternalLink(context, ticketUrl),
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(0, 50),
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                        ),
+                        icon: const Icon(
+                          Icons.confirmation_number_outlined,
+                          size: 20,
+                        ),
+                        label: const FittedBox(child: Text('Tickets')),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () => openExternalLink(context, liveUrl),
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(0, 50),
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                        ),
+                        icon: const Icon(
+                          Icons.play_circle_outline_rounded,
+                          size: 20,
+                        ),
+                        label: const FittedBox(child: Text('Watch Live')),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
-    if (difference.isNegative) return 'GAME DATE PASSED';
-    if (difference.inDays == 0) return 'GAME DAY';
-    if (difference.inDays == 1) return '1 DAY TO GO';
+  String _shortDate(DateTime d) =>
+      '${_weekday(d.weekday).substring(0, 3).toUpperCase()} '
+      '${_month(d.month).substring(0, 3).toUpperCase()} ${d.day}';
+}
 
-    return '${difference.inDays} DAYS TO GO';
+class _Team extends StatelessWidget {
+  const _Team({required this.name, required this.tag, required this.badge});
+
+  final String name;
+  final String tag;
+  final Widget badge;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Column(
+      children: [
+        SizedBox(width: 72, height: 72, child: badge),
+        const SizedBox(height: 10),
+        Text(
+          name,
+          textAlign: TextAlign.center,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: text.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          tag,
+          style: text.labelSmall?.copyWith(color: AppColors.onSurfaceVariant),
+        ),
+      ],
+    );
+  }
+}
+
+class _LogoBadge extends StatelessWidget {
+  const _LogoBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(6),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceContainerLow,
+        shape: BoxShape.circle,
+        border: Border.all(color: AppColors.outlineVariant),
+      ),
+      child: Image.asset(
+        'assets/images/logo.png',
+        cacheWidth: (72 * MediaQuery.devicePixelRatioOf(context)).round(),
+        semanticLabel: 'DMV Soldiers logo',
+      ),
+    );
+  }
+}
+
+/// Placeholder crest for an opponent until their logo is added.
+class _InitialsBadge extends StatelessWidget {
+  const _InitialsBadge({required this.name});
+
+  final String name;
+
+  String get _initials {
+    final words = name
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty && w.toUpperCase() != 'TEAM')
+        .toList();
+    if (words.isEmpty) return '?';
+    return words.take(2).map((w) => w[0]).join().toUpperCase();
   }
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
+      alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(18),
+        color: AppColors.secondaryContainer,
+        shape: BoxShape.circle,
         border: Border.all(color: AppColors.outlineVariant),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.035),
-            blurRadius: 14,
-            offset: const Offset(0, 5),
-          ),
-        ],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      // Until the real opponent is set, show a plain crest, not a letter.
+      child: name.trim().toUpperCase() == 'OPPONENT TEAM'
+          ? Icon(
+              Icons.shield_outlined,
+              size: 32,
+              color: AppColors.onSecondaryContainer,
+            )
+          : Text(
+              _initials,
+              style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                color: AppColors.onSecondaryContainer,
+              ),
+            ),
+    );
+  }
+}
+
+class _InfoLine extends StatelessWidget {
+  const _InfoLine({required this.icon, required this.text});
+
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
         children: [
-          Row(
-            children: [
-              const Expanded(
-                child: Text(
-                  'NEXT GAME',
-                  style: TextStyle(
-                    color: AppColors.onSurfaceVariant,
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 1.4,
-                  ),
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 11,
-                  vertical: 7,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  gameDate == null ? 'SCHEDULE PENDING' : 'UPCOMING',
-                  style: const TextStyle(
-                    color: AppColors.primary,
-                    fontSize: 9,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 0.6,
-                  ),
-                ),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 22),
-
-          Row(
-            children: [
-              Expanded(
-                child: _buildTeam(
-                  first: 'DMV',
-                  second: 'SOLDIERS',
-                  isHomeTeam: true,
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                child: Text(
-                  'VS',
-                  style: TextStyle(
-                    color: AppColors.onSurfaceVariant,
-                    fontSize: 17,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-              Expanded(
-                child: _buildTeam(
-                  first: opponent,
-                  second: 'OPPONENT',
-                  isHomeTeam: false,
-                ),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 22),
-
-          Center(
-            child: Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 14,
-                vertical: 8,
-              ),
-              decoration: BoxDecoration(
-                color: AppColors.secondary.withValues(alpha: 0.09),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Text(
-                _countdown(),
-                style: const TextStyle(
-                  color: AppColors.secondary,
-                  fontSize: 10,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 0.8,
-                ),
-              ),
-            ),
-          ),
-
-          const SizedBox(height: 20),
-          const Divider(color: AppColors.outlineVariant),
-          const SizedBox(height: 15),
-
-          _buildDetail(
-            Icons.calendar_month_outlined,
-            _formattedDate(),
-          ),
-          const SizedBox(height: 15),
-          _buildDetail(
-            Icons.access_time_rounded,
-            gameTime,
-          ),
-          const SizedBox(height: 15),
-          _buildDetail(
-            Icons.location_on_outlined,
-            venue,
-          ),
-
-          const SizedBox(height: 22),
-
-          Row(
-            children: [
-              Expanded(
-                child: ElevatedButton.icon(
-                  onPressed: () => _openLink(context, ticketUrl),
-                  icon: const Icon(
-                    Icons.confirmation_number_outlined,
-                    size: 18,
-                  ),
-                  label: const Text('Buy Tickets'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () => _openLink(context, liveUrl),
-                  icon: const Icon(
-                    Icons.play_circle_outline,
-                    size: 18,
-                  ),
-                  label: const Text('Watch Live'),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.secondary,
-                    side: const BorderSide(
-                      color: AppColors.secondary,
-                    ),
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                ),
-              ),
-            ],
+          Icon(icon, size: 18, color: AppColors.onSurfaceVariant),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(text, style: Theme.of(context).textTheme.bodyMedium),
           ),
         ],
       ),
     );
   }
+}
 
-  Widget _buildTeam({
-    required String first,
-    required String second,
-    required bool isHomeTeam,
-  }) {
-    return Column(
-      children: [
-        Container(
-          width: 64,
-          height: 64,
-          decoration: BoxDecoration(
-            color: isHomeTeam
-                ? AppColors.primary.withValues(alpha: 0.10)
-                : AppColors.secondary.withValues(alpha: 0.10),
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: isHomeTeam
-                  ? AppColors.primary.withValues(alpha: 0.25)
-                  : AppColors.secondary.withValues(alpha: 0.25),
-            ),
-          ),
-          child: Icon(
-            Icons.shield_outlined,
-            color: isHomeTeam
-                ? AppColors.primary
-                : AppColors.secondary,
-            size: 34,
-          ),
-        ),
-        const SizedBox(height: 10),
-        Text(
-          first,
-          textAlign: TextAlign.center,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            color: AppColors.onSurface,
-            fontSize: 12,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        const SizedBox(height: 3),
-        Text(
-          second,
-          textAlign: TextAlign.center,
-          style: const TextStyle(
-            color: AppColors.onSurfaceVariant,
-            fontSize: 10,
-            letterSpacing: 0.5,
-          ),
-        ),
-      ],
+/// Days / hours / minutes until tip-off, updated every minute.
+class _Countdown extends StatefulWidget {
+  const _Countdown({required this.gameDate});
+
+  final DateTime gameDate;
+
+  @override
+  State<_Countdown> createState() => _CountdownState();
+}
+
+class _CountdownState extends State<_Countdown> {
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(
+      const Duration(seconds: 30),
+      (_) => setState(() {}),
     );
   }
 
-  Widget _buildDetail(IconData icon, String value) {
-    return Row(
-      children: [
-        Icon(
-          icon,
-          size: 19,
-          color: AppColors.secondary,
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final left = widget.gameDate.difference(DateTime.now());
+
+    if (left.isNegative) {
+      return Center(
+        child: Text(
+          left.inHours > -3 ? 'GAME IN PROGRESS' : 'FINAL',
+          style: text.headlineSmall?.copyWith(color: AppColors.primary),
         ),
-        const SizedBox(width: 13),
-        Expanded(
-          child: Text(
-            value,
-            style: const TextStyle(
-              color: AppColors.onSurface,
-              fontSize: 13,
-              height: 1.4,
+      );
+    }
+
+    final parts = [
+      (left.inDays, 'DAYS'),
+      (left.inHours % 24, 'HRS'),
+      (left.inMinutes % 60, 'MIN'),
+    ];
+
+    return Semantics(
+      label:
+          'Tip-off in ${left.inDays} days, ${left.inHours % 24} hours and '
+          '${left.inMinutes % 60} minutes',
+      excludeSemantics: true,
+      child: Row(
+        children: [
+          for (final (i, (value, label)) in parts.indexed) ...[
+            if (i > 0) const SizedBox(width: 10),
+            Expanded(
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                decoration: BoxDecoration(
+                  color: AppColors.surfaceContainerLow,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Column(
+                  children: [
+                    Text(
+                      value.toString().padLeft(2, '0'),
+                      style: text.displaySmall?.copyWith(
+                        fontSize: 34,
+                        height: 1.1,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                    Text(
+                      label,
+                      style: text.labelSmall?.copyWith(
+                        color: AppColors.onSurfaceVariant,
+                        letterSpacing: 1.2,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
-          ),
-        ),
-      ],
+          ],
+        ],
+      ),
     );
   }
 }

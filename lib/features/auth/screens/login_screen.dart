@@ -1,7 +1,7 @@
-
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -9,21 +9,23 @@ import '../../../app/router.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../shared/widgets/form_widgets.dart';
 import '../services/auth_service.dart';
+import '../../../shared/utils/us_phone.dart';
+import '../../../shared/widgets/photo_header.dart';
 
 // Screen palette mapped onto the existing app design system.
 class _Court {
-  static const Color floor = AppColors.onSurface;
-  static const Color floorLight = Color(0xFF203140);
+  static const Color floor = Color(0xFF05080D); // dark court floor
+  static const Color floorLight = Color(0xFF16273B);
 
-  static const Color orange = AppColors.primaryContainer;
-  static const Color orangeDark = AppColors.primary;
-  static const Color line = AppColors.surface;
-  static const Color sheet = AppColors.surface;
-  static const Color field = AppColors.surfaceContainerLowest;
-  static const Color border = AppColors.outlineVariant;
-  static const Color ink = AppColors.onSurface;
-  static const Color muted = AppColors.onSurfaceVariant;
-  static const Color hint = AppColors.outline;
+  static Color get orange => AppColors.primaryContainer;
+  static Color get orangeDark => AppColors.primary;
+  static const Color line = Colors.white; // headline text and court lines
+  static Color get sheet => AppColors.surface;
+  static Color get field => AppColors.surfaceContainerLowest;
+  static Color get border => AppColors.outlineVariant;
+  static Color get ink => AppColors.onSurface;
+  static Color get muted => AppColors.onSurfaceVariant;
+  static Color get hint => AppColors.outline;
 }
 
 class LoginScreen extends StatefulWidget {
@@ -80,31 +82,17 @@ class _LoginScreenState extends State<LoginScreen>
   }
 
   // --------------------------------------------------
-  // Authentication and international phone numbers
+  // Authentication and phone numbers (US format)
   // --------------------------------------------------
 
   bool get _isEmail {
     return _identifierController.text.trim().contains('@');
   }
 
-  /// Normalizes international phone numbers into E.164 format.
-  ///
-  /// Examples:
-  /// +1 (202) 555-0123 -> +12025550123
-  /// +256 772 123456   -> +256772123456
-  /// +44-7700-900123   -> +447700900123
-  /// 0012025550123     -> +12025550123
-  String _normalizePhoneNumber(String value) {
-    var phone = value.trim();
-
-    if (phone.startsWith('00')) {
-      phone = '+${phone.substring(2)}';
-    }
-
-    phone = phone.replaceAll(RegExp(r'[\s\-().]'), '');
-
-    return phone;
-  }
+  /// The phone number as Supabase stores it: US numbers become
+  /// +1XXXXXXXXXX; numbers with another country code stay as typed.
+  String _normalizePhoneNumber(String value) =>
+      UsPhone.toE164(value) ?? value.replaceAll(RegExp(r'[\s\-().]'), '');
 
   String? _validateIdentifier(String? value) {
     final identifier = value?.trim() ?? '';
@@ -125,15 +113,8 @@ class _LoginScreenState extends State<LoginScreen>
       return null;
     }
 
-    final phone = _normalizePhoneNumber(identifier);
-
-    // E.164 allows a maximum of 15 digits.
-    final validPhone = RegExp(
-      r'^\+[1-9][0-9]{7,14}$',
-    ).hasMatch(phone);
-
-    if (!validPhone) {
-      return 'Include your country code, e.g. +256 772 123456';
+    if (!UsPhone.isValid(identifier)) {
+      return 'Enter a valid email or US phone number, e.g. ${UsPhone.example}';
     }
 
     return null;
@@ -165,9 +146,7 @@ class _LoginScreenState extends State<LoginScreen>
       if (response.user == null || response.session == null) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text(
-              'Sign in was not completed. Please try again.',
-            ),
+            content: Text('Sign in was not completed. Please try again.'),
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -190,7 +169,7 @@ class _LoginScreenState extends State<LoginScreen>
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text(
             'Unable to sign in. Check your internet connection and try again.',
           ),
@@ -219,32 +198,20 @@ class _LoginScreenState extends State<LoginScreen>
     OutlineInputBorder border(Color color, [double width = 1]) {
       return OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(
-          color: color,
-          width: width,
-        ),
+        borderSide: BorderSide(color: color, width: width),
       );
     }
 
     return InputDecoration(
       hintText: hint,
-      hintStyle: const TextStyle(
-        color: _Court.hint,
-      ),
-      prefixIcon: Icon(
-        icon,
-        color: _Court.hint,
-        size: 22,
-      ),
+      hintStyle: TextStyle(color: _Court.hint),
+      prefixIcon: Icon(icon, color: _Court.hint, size: 22),
       suffixIcon: suffix,
       filled: true,
       fillColor: _Court.field,
       isDense: true,
       errorMaxLines: 2,
-      contentPadding: const EdgeInsets.symmetric(
-        vertical: 17,
-        horizontal: 14,
-      ),
+      contentPadding: const EdgeInsets.symmetric(vertical: 17, horizontal: 14),
       enabledBorder: border(_Court.border),
       focusedBorder: border(_Court.orange, 2),
       errorBorder: border(AppColors.error),
@@ -262,134 +229,114 @@ class _LoginScreenState extends State<LoginScreen>
     final media = MediaQuery.of(context);
     final keyboardOpen = media.viewInsets.bottom > 0;
 
-    return Scaffold(
-      backgroundColor: _Court.floor,
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          final wide = constraints.maxWidth >= 900 ||
-              (constraints.maxWidth > constraints.maxHeight &&
-                  constraints.maxWidth >= 600);
+    // Header is always dark (court or photo), so the phone's clock and
+    // battery icons stay white in both themes.
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        backgroundColor: _Court.floor,
+        body: LayoutBuilder(
+          builder: (context, constraints) {
+            final wide =
+                constraints.maxWidth >= 900 ||
+                (constraints.maxWidth > constraints.maxHeight &&
+                    constraints.maxWidth >= 600);
 
-          if (wide) {
-            final sheetWidth = constraints.maxWidth * 6 / 11;
+            if (wide) {
+              final sheetWidth = constraints.maxWidth * 6 / 11;
 
-            return Row(
-              children: [
-                Expanded(
-                  flex: 5,
-                  child: _buildHeroPanel(theme),
-                ),
-                Expanded(
-                  flex: 6,
-                  child: _buildSheetShell(
-                    wide: true,
-                    child: _fitOrScroll(
-                      theme,
-                      sheetWidth: sheetWidth,
-                      keyboardOpen: keyboardOpen,
-                      maxHeight: double.infinity,
-                      vPad: 24,
+              return Row(
+                children: [
+                  Expanded(flex: 5, child: _buildHeroPanel(theme)),
+                  Expanded(
+                    flex: 6,
+                    child: _buildSheetShell(
+                      wide: true,
+                      child: _fitOrScroll(
+                        theme,
+                        sheetWidth: sheetWidth,
+                        keyboardOpen: keyboardOpen,
+                        maxHeight: double.infinity,
+                        vPad: 24,
+                      ),
                     ),
                   ),
-                ),
-              ],
-            );
-          }
+                ],
+              );
+            }
 
-          if (keyboardOpen) {
+            if (keyboardOpen) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: _buildSheetShell(
+                      wide: false,
+                      child: _fitOrScroll(
+                        theme,
+                        sheetWidth: constraints.maxWidth,
+                        keyboardOpen: true,
+                        maxHeight: double.infinity,
+                        vPad: 20,
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            }
+
+            final maxSheetHeight = constraints.maxHeight * 0.88;
+
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(
-                  child: _buildSheetShell(
-                    wide: false,
-                    child: _fitOrScroll(
-                      theme,
-                      sheetWidth: constraints.maxWidth,
-                      keyboardOpen: true,
-                      maxHeight: double.infinity,
-                      vPad: 20,
-                    ),
+                Expanded(child: _buildHero(theme)),
+                _buildSheetShell(
+                  wide: false,
+                  child: _fitOrScroll(
+                    theme,
+                    sheetWidth: constraints.maxWidth,
+                    keyboardOpen: false,
+                    maxHeight: maxSheetHeight,
+                    vPad: 24,
                   ),
                 ),
               ],
             );
-          }
-
-          final maxSheetHeight = constraints.maxHeight * 0.88;
-
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: _buildHero(theme),
-              ),
-              _buildSheetShell(
-                wide: false,
-                child: _fitOrScroll(
-                  theme,
-                  sheetWidth: constraints.maxWidth,
-                  keyboardOpen: false,
-                  maxHeight: maxSheetHeight,
-                  vPad: 24,
-                ),
-              ),
-            ],
-          );
-        },
+          },
+        ),
       ),
     );
   }
 
-  Widget _buildSheetShell({
-    required bool wide,
-    required Widget child,
-  }) {
+  Widget _buildSheetShell({required bool wide, required Widget child}) {
     return Container(
       decoration: BoxDecoration(
         color: _Court.sheet,
         borderRadius: wide
-            ? const BorderRadius.horizontal(
-          left: Radius.circular(32),
-        )
-            : const BorderRadius.vertical(
-          top: Radius.circular(32),
-        ),
+            ? const BorderRadius.horizontal(left: Radius.circular(32))
+            : const BorderRadius.vertical(top: Radius.circular(32)),
       ),
-      child: SafeArea(
-        top: wide,
-        child: child,
-      ),
+      child: SafeArea(top: wide, child: child),
     );
   }
 
   Widget _fitOrScroll(
-      ThemeData theme, {
-        required double sheetWidth,
-        required bool keyboardOpen,
-        required double maxHeight,
-        required double vPad,
-      }) {
+    ThemeData theme, {
+    required double sheetWidth,
+    required bool keyboardOpen,
+    required double maxHeight,
+    required double vPad,
+  }) {
     const hPad = 24.0;
 
-    final formWidth = math.min(
-      460.0,
-      sheetWidth - hPad * 2,
-    );
+    final formWidth = math.min(460.0, sheetWidth - hPad * 2);
 
-    final form = SizedBox(
-      width: formWidth,
-      child: _buildForm(theme),
-    );
+    final form = SizedBox(width: formWidth, child: _buildForm(theme));
 
     if (keyboardOpen) {
       return SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(
-          hPad,
-          vPad,
-          hPad,
-          vPad,
-        ),
+        padding: EdgeInsets.fromLTRB(hPad, vPad, hPad, vPad),
         child: Center(child: form),
       );
     }
@@ -401,19 +348,11 @@ class _LoginScreenState extends State<LoginScreen>
         : double.infinity;
 
     return Padding(
-      padding: EdgeInsets.symmetric(
-        horizontal: hPad,
-        vertical: vPad,
-      ),
+      padding: EdgeInsets.symmetric(horizontal: hPad, vertical: vPad),
       child: Center(
         child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: math.max(cap, 120),
-          ),
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: form,
-          ),
+          constraints: BoxConstraints(maxHeight: math.max(cap, 120)),
+          child: FittedBox(fit: BoxFit.scaleDown, child: form),
         ),
       ),
     );
@@ -427,40 +366,19 @@ class _LoginScreenState extends State<LoginScreen>
     gradient: LinearGradient(
       begin: Alignment.topCenter,
       end: Alignment.bottomCenter,
-      colors: [
-        _Court.floorLight,
-        _Court.floor,
-      ],
+      colors: [_Court.floorLight, _Court.floor],
     ),
   );
 
+  /// The team logo (it drops in when the screen opens).
   Widget _badge(double size) {
-    final ball = Container(
+    final ball = Image.asset(
+      'assets/images/logo.png',
       width: size,
       height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            _Court.orange,
-            _Court.orangeDark,
-          ],
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: _Court.orange.withValues(alpha: 0.45),
-            blurRadius: size / 3,
-            offset: Offset(0, size / 8),
-          ),
-        ],
-      ),
-      child: Icon(
-        Icons.sports_basketball,
-        size: size * 0.6,
-        color: AppColors.onPrimary,
-      ),
+      cacheWidth: (size * MediaQuery.devicePixelRatioOf(context)).round(),
+      filterQuality: FilterQuality.medium,
+      semanticLabel: 'DMV Soldiers logo',
     );
 
     return AnimatedBuilder(
@@ -472,10 +390,7 @@ class _LoginScreenState extends State<LoginScreen>
         return Opacity(
           opacity: math.min(1.0, value * 4),
           child: Transform.translate(
-            offset: Offset(
-              0,
-              -size * 1.6 * (1 - value),
-            ),
+            offset: Offset(0, -size * 1.6 * (1 - value)),
             child: child,
           ),
         );
@@ -483,39 +398,22 @@ class _LoginScreenState extends State<LoginScreen>
     );
   }
 
-  Widget _heroContent(
-      ThemeData theme, {
-        required bool large,
-      }) {
+  Widget _heroContent(ThemeData theme, {required bool large}) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _badge(large ? 120 : 88),
-        SizedBox(height: large ? 28 : 20),
-        Text(
-          'DMV SOLDIERS',
-          textAlign: TextAlign.center,
-          style: (large
-              ? theme.textTheme.displaySmall
-              : theme.textTheme.headlineMedium)
-              ?.copyWith(
-            color: _Court.line,
-            fontWeight: FontWeight.w900,
-            fontStyle: FontStyle.italic,
-            letterSpacing: 2,
-          ),
-        ),
-        const SizedBox(height: 8),
+        _badge(large ? 190 : 150),
+        // The logo already says DMV SOLDIERS, so just the tagline here.
+        SizedBox(height: large ? 18 : 12),
         Text(
           'Game day starts here.',
           textAlign: TextAlign.center,
-          style: (large
-              ? theme.textTheme.titleMedium
-              : theme.textTheme.bodyLarge)
-              ?.copyWith(
-            color: _Court.line.withValues(alpha: 0.72),
-            fontWeight: FontWeight.w500,
-          ),
+          style:
+              (large ? theme.textTheme.titleMedium : theme.textTheme.bodyLarge)
+                  ?.copyWith(
+                    color: _Court.line.withValues(alpha: 0.72),
+                    fontWeight: FontWeight.w500,
+                  ),
         ),
       ],
     );
@@ -526,29 +424,42 @@ class _LoginScreenState extends State<LoginScreen>
       decoration: _heroDecoration,
       child: Stack(
         children: [
+          // Game ball on the court, dimmed so the logo stands out.
           Positioned.fill(
-            child: ClipRect(
-              child: CustomPaint(
-                painter: _CourtPainter(),
+            child: Opacity(
+              opacity: 0.7,
+              child: Image.asset(
+                TeamPhotos.ballInHands,
+                fit: BoxFit.cover,
+                alignment: Alignment.center,
+                excludeFromSemantics: true,
               ),
             ),
+          ),
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: RadialGradient(
+                  radius: 0.9,
+                  colors: [
+                    _Court.floor.withValues(alpha: 0.15),
+                    _Court.floor.withValues(alpha: 0.7),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          Positioned.fill(
+            child: ClipRect(child: CustomPaint(painter: _CourtPainter())),
           ),
           SafeArea(
             bottom: false,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                24,
-                16,
-                24,
-                40,
-              ),
+              padding: const EdgeInsets.fromLTRB(24, 16, 24, 40),
               child: Center(
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: _heroContent(
-                    theme,
-                    large: false,
-                  ),
+                  child: _heroContent(theme, large: false),
                 ),
               ),
             ),
@@ -563,12 +474,33 @@ class _LoginScreenState extends State<LoginScreen>
       decoration: _heroDecoration,
       child: Stack(
         children: [
+          // Game ball on the court, dimmed so the logo stands out.
           Positioned.fill(
-            child: ClipRect(
-              child: CustomPaint(
-                painter: _CourtPainter(),
+            child: Opacity(
+              opacity: 0.7,
+              child: Image.asset(
+                TeamPhotos.ballInHands,
+                fit: BoxFit.cover,
+                alignment: Alignment.center,
+                excludeFromSemantics: true,
               ),
             ),
+          ),
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: RadialGradient(
+                  radius: 0.9,
+                  colors: [
+                    _Court.floor.withValues(alpha: 0.15),
+                    _Court.floor.withValues(alpha: 0.7),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          Positioned.fill(
+            child: ClipRect(child: CustomPaint(painter: _CourtPainter())),
           ),
           SafeArea(
             child: Padding(
@@ -576,10 +508,7 @@ class _LoginScreenState extends State<LoginScreen>
               child: Center(
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: _heroContent(
-                    theme,
-                    large: true,
-                  ),
+                  child: _heroContent(theme, large: true),
                 ),
               ),
             ),
@@ -618,9 +547,9 @@ class _LoginScreenState extends State<LoginScreen>
             ),
             const SizedBox(height: 22),
 
-            // Email or international phone number.
+            // Email or phone number.
             LabeledField(
-              label: 'Email or international phone number',
+              label: 'Email or phone number',
               child: TextFormField(
                 controller: _identifierController,
                 keyboardType: TextInputType.emailAddress,
@@ -631,7 +560,7 @@ class _LoginScreenState extends State<LoginScreen>
                   AutofillHints.telephoneNumber,
                 ],
                 decoration: _fieldDecoration(
-                  hint: 'Email or +256 772 123456',
+                  hint: 'Email or ${UsPhone.example}',
                   icon: Icons.person_outline,
                 ),
                 validator: _validateIdentifier,
@@ -647,9 +576,7 @@ class _LoginScreenState extends State<LoginScreen>
                 controller: _passwordController,
                 obscureText: _obscurePassword,
                 textInputAction: TextInputAction.done,
-                autofillHints: const [
-                  AutofillHints.password,
-                ],
+                autofillHints: const [AutofillHints.password],
                 onFieldSubmitted: (_) => _signIn(),
                 decoration: _fieldDecoration(
                   hint: 'Enter your password',
@@ -689,8 +616,8 @@ class _LoginScreenState extends State<LoginScreen>
                 onPressed: _isLoading
                     ? null
                     : () {
-                  context.go(Routes.forgotPassword);
-                },
+                        context.go(Routes.forgotPassword);
+                      },
                 style: TextButton.styleFrom(
                   foregroundColor: _Court.orangeDark,
                   visualDensity: VisualDensity.compact,
@@ -701,9 +628,7 @@ class _LoginScreenState extends State<LoginScreen>
                 ),
                 child: const Text(
                   'Forgot password?',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: TextStyle(fontWeight: FontWeight.w700),
                 ),
               ),
             ),
@@ -718,40 +643,36 @@ class _LoginScreenState extends State<LoginScreen>
                 style: FilledButton.styleFrom(
                   backgroundColor: _Court.orange,
                   foregroundColor: AppColors.onPrimary,
-                  disabledBackgroundColor:
-                  _Court.orange.withValues(alpha: 0.6),
+                  disabledBackgroundColor: _Court.orange.withValues(alpha: 0.6),
                   elevation: 0,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
                   ),
                 ),
                 child: _isLoading
-                    ? const SizedBox(
-                  height: 22,
-                  width: 22,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: AppColors.onPrimary,
-                  ),
-                )
+                    ? SizedBox(
+                        height: 22,
+                        width: 22,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: AppColors.onPrimary,
+                        ),
+                      )
                     : const Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      Icons.sports_basketball,
-                      size: 22,
-                    ),
-                    SizedBox(width: 10),
-                    Text(
-                      'Sign in',
-                      style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 0.5,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.sports_basketball, size: 22),
+                          SizedBox(width: 10),
+                          Text(
+                            'Sign in',
+                            style: TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                        ],
                       ),
-                    ),
-                  ],
-                ),
               ),
             ),
 
@@ -773,12 +694,12 @@ class _LoginScreenState extends State<LoginScreen>
                   onPressed: _isLoading
                       ? null
                       : () {
-                    context.go(Routes.register);
-                  },
+                          context.go(Routes.register);
+                        },
                   style: TextButton.styleFrom(
                     visualDensity: VisualDensity.compact,
                   ),
-                  child: const Text(
+                  child: Text(
                     'Create account',
                     style: TextStyle(
                       color: _Court.orangeDark,
@@ -811,43 +732,25 @@ class _CourtPainter extends CustomPainter {
     final h = size.height;
     final cx = w / 2;
 
-    final keyWidth = math.min(
-      math.min(w * 0.38, 190.0),
-      h * 0.7,
-    );
+    final keyWidth = math.min(math.min(w * 0.38, 190.0), h * 0.7);
 
     final keyHeight = h * 0.78;
 
     canvas.drawRect(
-      Rect.fromLTWH(
-        cx - keyWidth / 2,
-        0,
-        keyWidth,
-        keyHeight,
-      ),
+      Rect.fromLTWH(cx - keyWidth / 2, 0, keyWidth, keyHeight),
       paint,
     );
 
-    canvas.drawCircle(
-      Offset(cx, keyHeight),
-      keyWidth / 2,
-      paint,
-    );
+    canvas.drawCircle(Offset(cx, keyHeight), keyWidth / 2, paint);
 
     final basket = Offset(cx, h * 0.08);
 
-    final radius = math.min(
-      math.min(w * 0.46, 260.0),
-      h * 1.3,
-    );
+    final radius = math.min(math.min(w * 0.46, 260.0), h * 1.3);
 
     const edge = 0.18;
 
     canvas.drawArc(
-      Rect.fromCircle(
-        center: basket,
-        radius: radius,
-      ),
+      Rect.fromCircle(center: basket, radius: radius),
       edge,
       math.pi - 2 * edge,
       false,
@@ -857,23 +760,11 @@ class _CourtPainter extends CustomPainter {
     final dx = radius * math.cos(edge);
     final dy = basket.dy + radius * math.sin(edge);
 
-    canvas.drawLine(
-      Offset(cx - dx, dy),
-      Offset(cx - dx, 0),
-      paint,
-    );
+    canvas.drawLine(Offset(cx - dx, dy), Offset(cx - dx, 0), paint);
 
-    canvas.drawLine(
-      Offset(cx + dx, dy),
-      Offset(cx + dx, 0),
-      paint,
-    );
+    canvas.drawLine(Offset(cx + dx, dy), Offset(cx + dx, 0), paint);
 
-    canvas.drawCircle(
-      basket,
-      9,
-      paint,
-    );
+    canvas.drawCircle(basket, 9, paint);
   }
 
   @override

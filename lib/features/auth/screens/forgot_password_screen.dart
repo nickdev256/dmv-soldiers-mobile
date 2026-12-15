@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -8,17 +7,16 @@ import '../../../app/theme/app_colors.dart';
 import '../../../shared/widgets/form_widgets.dart';
 import '../password_strength.dart';
 import '../services/auth_service.dart';
+import '../widgets/auth_step_header.dart';
 
 class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({super.key});
 
   @override
-  State<ForgotPasswordScreen> createState() =>
-      _ForgotPasswordScreenState();
+  State<ForgotPasswordScreen> createState() => _ForgotPasswordScreenState();
 }
 
-class _ForgotPasswordScreenState
-    extends State<ForgotPasswordScreen> {
+class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
 
@@ -50,9 +48,7 @@ class _ForgotPasswordScreenState
     });
 
     try {
-      await _authService.forgotPassword(
-        email: email,
-      );
+      await _authService.forgotPassword(email: email);
 
       if (!mounted) return;
 
@@ -61,19 +57,13 @@ class _ForgotPasswordScreenState
       context.go(
         Uri(
           path: Routes.verifyOtp,
-          queryParameters: {
-            'email': email,
-            'purpose': 'password-reset',
-          },
+          queryParameters: {'email': email, 'purpose': 'password-reset'},
         ).toString(),
       );
     } on AuthException catch (e) {
       if (!mounted) return;
 
-      _showMessage(
-        _recoveryError(e.message),
-        isError: true,
-      );
+      _showMessage(_recoveryError(e.message), isError: true);
     } catch (e) {
       if (!mounted) return;
 
@@ -94,10 +84,7 @@ class _ForgotPasswordScreenState
   // Messages and error handling
   // --------------------------------------------------
 
-  void _showMessage(
-      String message, {
-        bool isError = false,
-      }) {
+  void _showMessage(String message, {bool isError = false}) {
     if (!mounted) return;
 
     ScaffoldMessenger.of(context).showSnackBar(
@@ -112,8 +99,7 @@ class _ForgotPasswordScreenState
   String _recoveryError(String message) {
     final error = message.toLowerCase();
 
-    if (error.contains('rate limit') ||
-        error.contains('too many requests')) {
+    if (error.contains('rate limit') || error.contains('too many requests')) {
       return 'Too many attempts. Please wait before requesting another code.';
     }
 
@@ -136,68 +122,34 @@ class _ForgotPasswordScreenState
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
     return Scaffold(
       backgroundColor: AppColors.surface,
       appBar: AppBar(
         backgroundColor: AppColors.surface,
         elevation: 0,
         leading: IconButton(
-          onPressed: _isLoading
-              ? null
-              : () => context.pop(),
+          onPressed: _isLoading ? null : () => context.pop(),
           icon: const Icon(Icons.arrow_back),
         ),
       ),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 26,
-              vertical: 24,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 24),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                maxWidth: 440,
-              ),
+              constraints: const BoxConstraints(maxWidth: 440),
               child: Form(
                 key: _formKey,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Container(
-                      height: 76,
-                      width: 76,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: AppColors.primaryFixed,
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: const Icon(
-                        Icons.lock_reset_rounded,
-                        size: 38,
-                        color: AppColors.primary,
-                      ),
-                    ),
-
-                    const SizedBox(height: 32),
-
-                    Text(
-                      'FORGOT PASSWORD?',
-                      style: theme.textTheme.displaySmall,
-                    ),
-
-                    const SizedBox(height: 12),
-
-                    Text(
-                      'No worries. Enter the email address associated '
-                          'with your DMV Soldiers account. We will guide '
-                          'you through resetting your password.',
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: AppColors.onSurfaceVariant,
-                        height: 1.6,
-                      ),
+                    const AuthStepHeader(
+                      step: 1,
+                      icon: Icons.lock_reset_rounded,
+                      title: 'Forgot your password?',
+                      message:
+                          'Enter the email on your DMV Soldiers account and we will send '
+                          'you a 6-digit code to reset it.',
                     ),
 
                     const SizedBox(height: 34),
@@ -209,10 +161,8 @@ class _ForgotPasswordScreenState
                         enabled: !_isLoading,
                         keyboardType: TextInputType.emailAddress,
                         textInputAction: TextInputAction.done,
-                        autofillHints: const [
-                          AutofillHints.email,
-                        ],
-                        decoration: const InputDecoration(
+                        autofillHints: const [AutofillHints.email],
+                        decoration: InputDecoration(
                           hintText: 'Enter your registered email',
                           prefixIcon: Icon(
                             Icons.email_outlined,
@@ -220,8 +170,7 @@ class _ForgotPasswordScreenState
                           ),
                         ),
                         validator: (value) {
-                          if (value == null ||
-                              value.trim().isEmpty) {
+                          if (value == null || value.trim().isEmpty) {
                             return 'Please enter your email address';
                           }
 
@@ -243,24 +192,21 @@ class _ForgotPasswordScreenState
                         onPressed: _isLoading ? null : _continue,
                         child: _isLoading
                             ? const SizedBox(
-                          height: 22,
-                          width: 22,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        )
+                                height: 22,
+                                width: 22,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
                             : const Row(
-                          mainAxisAlignment:
-                          MainAxisAlignment.center,
-                          children: [
-                            Text('CONTINUE'),
-                            SizedBox(width: 10),
-                            Icon(
-                              Icons.arrow_forward_rounded,
-                            ),
-                          ],
-                        ),
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Text('Send code'),
+                                  SizedBox(width: 10),
+                                  Icon(Icons.arrow_forward_rounded),
+                                ],
+                              ),
                       ),
                     ),
 

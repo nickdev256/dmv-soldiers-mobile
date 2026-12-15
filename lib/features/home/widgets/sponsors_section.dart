@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import '../../../app/theme/app_colors.dart';
 
@@ -38,8 +37,7 @@ class _SponsorsSectionState extends State<SponsorsSection> {
 
   @override
   Widget build(BuildContext context) {
-    final visibleSponsors =
-    _showAll ? _sponsors : _sponsors.take(2).toList();
+    final visibleSponsors = _showAll ? _sponsors : _sponsors.take(2).toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -64,7 +62,7 @@ class _SponsorsSectionState extends State<SponsorsSection> {
               },
               child: Text(
                 _showAll ? 'Show less' : 'View all',
-                style: const TextStyle(
+                style: TextStyle(
                   color: AppColors.primary,
                   fontWeight: FontWeight.w600,
                 ),
@@ -80,9 +78,7 @@ class _SponsorsSectionState extends State<SponsorsSection> {
           decoration: BoxDecoration(
             color: AppColors.surface,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: AppColors.outlineVariant,
-            ),
+            border: Border.all(color: AppColors.outlineVariant),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -95,14 +91,14 @@ class _SponsorsSectionState extends State<SponsorsSection> {
                       color: AppColors.primary.withValues(alpha: 0.10),
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.handshake_outlined,
                       color: AppColors.primary,
                       size: 25,
                     ),
                   ),
                   const SizedBox(width: 12),
-                  const Expanded(
+                  Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -129,26 +125,30 @@ class _SponsorsSectionState extends State<SponsorsSection> {
                 ],
               ),
               const SizedBox(height: 18),
-              const Divider(color: AppColors.outlineVariant),
+              Divider(color: AppColors.outlineVariant),
               const SizedBox(height: 12),
 
-              GridView.builder(
-                itemCount: visibleSponsors.length,
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                gridDelegate:
-                const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2,
-                  crossAxisSpacing: 12,
-                  mainAxisSpacing: 12,
-                  childAspectRatio: 1.15,
+              // Two cards per row; each row grows to fit larger text sizes.
+              for (var i = 0; i < visibleSponsors.length; i += 2)
+                Padding(
+                  padding: EdgeInsets.only(top: i == 0 ? 0 : 12),
+                  child: IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(
+                          child: _SponsorCard(sponsor: visibleSponsors[i]),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: i + 1 < visibleSponsors.length
+                              ? _SponsorCard(sponsor: visibleSponsors[i + 1])
+                              : const SizedBox.shrink(),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
-                itemBuilder: (context, index) {
-                  final sponsor = visibleSponsors[index];
-
-                  return _SponsorCard(sponsor: sponsor);
-                },
-              ),
 
               const SizedBox(height: 14),
 
@@ -159,7 +159,7 @@ class _SponsorsSectionState extends State<SponsorsSection> {
                   color: AppColors.primary.withValues(alpha: 0.06),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Row(
+                child: Row(
                   children: [
                     Icon(
                       Icons.favorite_outline,
@@ -203,20 +203,16 @@ class _Sponsor {
 class _SponsorCard extends StatelessWidget {
   final _Sponsor sponsor;
 
-  const _SponsorCard({
-    required this.sponsor,
-  });
+  const _SponsorCard({required this.sponsor});
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceContainerLowest,
         borderRadius: BorderRadius.circular(13),
-        border: Border.all(
-          color: AppColors.outlineVariant,
-        ),
+        border: Border.all(color: AppColors.outlineVariant),
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -228,11 +224,7 @@ class _SponsorCard extends StatelessWidget {
               color: AppColors.secondary.withValues(alpha: 0.10),
               shape: BoxShape.circle,
             ),
-            child: Icon(
-              sponsor.icon,
-              color: AppColors.secondary,
-              size: 23,
-            ),
+            child: Icon(sponsor.icon, color: AppColors.secondary, size: 23),
           ),
           const SizedBox(height: 9),
           Text(
@@ -240,7 +232,7 @@ class _SponsorCard extends StatelessWidget {
             textAlign: TextAlign.center,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
+            style: TextStyle(
               color: AppColors.onSurface,
               fontSize: 12,
               fontWeight: FontWeight.bold,
@@ -250,10 +242,7 @@ class _SponsorCard extends StatelessWidget {
           Text(
             sponsor.category,
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: AppColors.onSurfaceVariant,
-              fontSize: 10,
-            ),
+            style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 10),
           ),
         ],
       ),
