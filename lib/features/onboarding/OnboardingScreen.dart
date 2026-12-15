@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:video_player/video_player.dart';
 
@@ -42,9 +43,15 @@ const _pages = [
     highlight: 'ENERGY.',
     body: 'Join the Soldier Nation and never miss a moment.',
   ),
+  _PhotoPage(
+    video: 'assets/videos/onboarding_4.mp4',
+    headline: 'WE ARE',
+    highlight: 'DMV SOLDIERS.',
+    body: 'Your team. Your city. Let\'s get started.',
+  ),
 ];
 
-/// Opening onboarding: two photos and a video, shown right after the logo.
+/// Opening onboarding: two photos and two videos, shown right after the logo.
 class PhotoOnboardingScreen extends StatefulWidget {
   const PhotoOnboardingScreen({super.key});
 
@@ -77,88 +84,93 @@ class _PhotoOnboardingScreenState extends State<PhotoOnboardingScreen> {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
 
-    return Scaffold(
-      backgroundColor: Colors.black,
-      body: Stack(
-        children: [
-          PageView.builder(
-            controller: _controller,
-            itemCount: _pages.length,
-            onPageChanged: (i) => setState(() => _index = i),
-            itemBuilder: (context, i) {
-              final page = _pages[i];
-              return page.video != null
-                  ? _VideoBackground(page.video!)
-                  : _PhotoBackground(page.image!);
-            },
-          ),
-          SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: TextButton(
-                      onPressed: () => context.go(Routes.signIn),
-                      style: TextButton.styleFrom(
-                        foregroundColor: Colors.white,
-                        backgroundColor: Colors.white.withValues(alpha: 0.15),
-                        shape: const StadiumBorder(),
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
+    // Header is always dark (court or photo), so the phone's clock and
+    // battery icons stay white in both themes.
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        backgroundColor: Colors.black,
+        body: Stack(
+          children: [
+            PageView.builder(
+              controller: _controller,
+              itemCount: _pages.length,
+              onPageChanged: (i) => setState(() => _index = i),
+              itemBuilder: (context, i) {
+                final page = _pages[i];
+                return page.video != null
+                    ? _VideoBackground(page.video!)
+                    : _PhotoBackground(page.image!);
+              },
+            ),
+            SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
+                        onPressed: () => context.go(Routes.signIn),
+                        style: TextButton.styleFrom(
+                          foregroundColor: Colors.white,
+                          backgroundColor: Colors.white.withValues(alpha: 0.15),
+                          shape: const StadiumBorder(),
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                        ),
+                        child: const Text('SKIP'),
                       ),
-                      child: const Text('SKIP'),
                     ),
-                  ),
-                  Expanded(
-                    child: Align(
-                      alignment: Alignment.bottomLeft,
-                      child: SingleChildScrollView(
-                        child: AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 300),
-                          child: _Caption(
-                            key: ValueKey(_index),
-                            page: _pages[_index],
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.bottomLeft,
+                        child: SingleChildScrollView(
+                          child: AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 300),
+                            child: _Caption(
+                              key: ValueKey(_index),
+                              page: _pages[_index],
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 24),
-                  Row(
-                    children: [
-                      for (var i = 0; i < _pages.length; i++)
-                        AnimatedContainer(
-                          duration: const Duration(milliseconds: 250),
-                          margin: const EdgeInsets.only(right: 6),
-                          width: i == _index ? 28 : 8,
-                          height: 8,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(4),
-                            color: i == _index
-                                ? AppColors.primaryContainer
-                                : Colors.white.withValues(alpha: 0.4),
+                    const SizedBox(height: 24),
+                    Row(
+                      children: [
+                        for (var i = 0; i < _pages.length; i++)
+                          AnimatedContainer(
+                            duration: const Duration(milliseconds: 250),
+                            margin: const EdgeInsets.only(right: 6),
+                            width: i == _index ? 28 : 8,
+                            height: 8,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(4),
+                              color: i == _index
+                                  ? AppPalette.light.primaryContainer
+                                  : Colors.white.withValues(alpha: 0.4),
+                            ),
                           ),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 20),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton(
-                      onPressed: _next,
-                      style: FilledButton.styleFrom(
-                        textStyle: text.headlineSmall,
-                      ),
-                      child: const ArrowLabel('NEXT'),
+                      ],
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 20),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton(
+                        onPressed: _next,
+                        style: FilledButton.styleFrom(
+                          textStyle: text.headlineSmall,
+                        ),
+                        child: const ArrowLabel('NEXT'),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -227,7 +239,7 @@ class _VideoBackgroundState extends State<_VideoBackground> {
     return Stack(
       fit: StackFit.expand,
       children: [
-        const ColoredBox(color: AppColors.onSurface),
+        ColoredBox(color: AppPalette.light.onSurface),
         if (_ready)
           FittedBox(
             fit: BoxFit.cover,
@@ -290,7 +302,9 @@ class _Caption extends StatelessWidget {
         ),
         Text(
           page.highlight,
-          style: text.displayLarge?.copyWith(color: AppColors.primaryContainer),
+          style: text.displayLarge?.copyWith(
+            color: AppPalette.light.primaryContainer,
+          ),
         ),
         const SizedBox(height: 10),
         Text(

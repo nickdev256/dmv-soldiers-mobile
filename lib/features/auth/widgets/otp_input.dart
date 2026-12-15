@@ -1,15 +1,10 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../app/theme/app_colors.dart';
 
 class OtpInput extends StatefulWidget {
-  const OtpInput({
-    super.key,
-    this.length = 6,
-    required this.onChanged,
-  });
+  const OtpInput({super.key, this.length = 6, required this.onChanged});
 
   final int length;
   final ValueChanged<String> onChanged;
@@ -26,15 +21,9 @@ class _OtpInputState extends State<OtpInput> {
   void initState() {
     super.initState();
 
-    _controllers = List.generate(
-      widget.length,
-          (_) => TextEditingController(),
-    );
+    _controllers = List.generate(widget.length, (_) => TextEditingController());
 
-    _focusNodes = List.generate(
-      widget.length,
-          (_) => FocusNode(),
-    );
+    _focusNodes = List.generate(widget.length, (_) => FocusNode());
   }
 
   @override
@@ -51,21 +40,15 @@ class _OtpInputState extends State<OtpInput> {
   }
 
   void _updateOtp() {
-    widget.onChanged(
-      _controllers.map((controller) => controller.text).join(),
-    );
+    widget.onChanged(_controllers.map((controller) => controller.text).join());
   }
 
   void _handleChange(String value, int index) {
     if (value.length > 1) {
-      final digits = value.replaceAll(
-        RegExp(r'[^0-9]'),
-        '',
-      );
+      final digits = value.replaceAll(RegExp(r'[^0-9]'), '');
 
       for (int i = 0; i < widget.length; i++) {
-        _controllers[i].text =
-        i < digits.length ? digits[i] : '';
+        _controllers[i].text = i < digits.length ? digits[i] : '';
       }
 
       final nextIndex = digits.length >= widget.length
@@ -87,10 +70,7 @@ class _OtpInputState extends State<OtpInput> {
     setState(() {});
   }
 
-  KeyEventResult _handleKey(
-      int index,
-      KeyEvent event,
-      ) {
+  KeyEventResult _handleKey(int index, KeyEvent event) {
     if (event is KeyDownEvent &&
         event.logicalKey == LogicalKeyboardKey.backspace &&
         _controllers[index].text.isEmpty &&
@@ -143,7 +123,7 @@ class _OtpInputState extends State<OtpInput> {
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(8),
-                  borderSide: const BorderSide(
+                  borderSide: BorderSide(
                     color: AppColors.primaryContainer,
                     width: 2,
                   ),

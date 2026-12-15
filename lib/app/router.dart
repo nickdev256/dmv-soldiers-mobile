@@ -1,58 +1,81 @@
-
+import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 
-import '../features/onboarding/intro_screen.dart';
-import '../features/onboarding/photo_onboarding_screen.dart';
-import '../features/onboarding/splash_screen.dart';
+import 'main_shell.dart';
 
+// Onboarding
+import '../features/onboarding/OnboardingScreen.dart';
+import '../features/onboarding/SplashScreen.dart';
+
+// Authentication
 import '../features/auth/screens/login_screen.dart';
 import '../features/auth/screens/register_screen.dart';
 import '../features/auth/screens/forgot_password_screen.dart';
 import '../features/auth/screens/otp_verification_screen.dart';
 import '../features/auth/screens/reset_password_screen.dart';
 
+// Home
 import '../features/home/screens/home_screen.dart';
+import '../features/news/screens/news_screen.dart';
 
-import '../shared/widgets/coming_soon_screen.dart';
+// Profile
+import '../features/profile/screens/profile_screen.dart';
+import '../features/profile/screens/account_settings_screen.dart';
 
-// All screen paths in one place.
+// Feature screens
+import '../features/games/screens/games_screen.dart';
+import '../features/roster/screens/roster_screen.dart';
+import '../features/sponsors/screens/sponsors_screen.dart';
+import '../features/coach/screens/ask_coach_screen.dart';
+import '../features/notifications/screens/notifications_screen.dart';
+
+// Legal
+import '../features/legal/screens/privacy_screen.dart';
+import '../features/legal/screens/terms_screen.dart';
+
 abstract final class Routes {
-  static const splash = '/';
-  static const onboarding = '/onboarding';
-  static const intro = '/intro';
+  // Onboarding
+  static const String splash = '/';
+  static const String onboarding = '/onboarding';
 
   // Authentication
-  static const signIn = '/sign-in';
-  static const register = '/register';
-  static const forgotPassword = '/forgot-password';
-  static const verifyOtp = '/verify-otp';
-  static const resetPassword = '/reset-password';
+  static const String signIn = '/sign-in';
+  static const String register = '/register';
+  static const String forgotPassword = '/forgot-password';
+  static const String verifyOtp = '/verify-otp';
+  static const String resetPassword = '/reset-password';
 
-  // Main application screens
-  static const home = '/home';
-  static const notifications = '/notifications';
-  static const roster = '/roster';
-  static const privacy = '/privacy';
-  static const terms = '/terms';
+  // Main application
+  static const String home = '/home';
+  static const String news = '/news';
+  static const String notifications = '/notifications';
+
+  // Team
+  static const String roster = '/roster';
+
+  // Games
+  static const String games = '/games';
+
+  // Sponsors
+  static const String sponsors = '/sponsors';
+
+  // Ask the Coach
+  static const String askCoach = '/ask-coach';
+
+  // Profile
+  static const String profile = '/profile';
+  static const String accountSettings = '/account-settings';
+
+  // Legal
+  static const String privacy = '/privacy';
+  static const String terms = '/terms';
 }
 
-// Reusable placeholder for screens still under development.
-GoRoute _placeholder(String path, String title) {
-  return GoRoute(
-    path: path,
-    builder: (context, state) => ComingSoonScreen(
-      title: title,
-    ),
-  );
-}
-
-final appRouter = GoRouter(
+final GoRouter appRouter = GoRouter(
   initialLocation: Routes.splash,
 
   routes: [
-    // ------------------------------------------
     // ONBOARDING
-    // ------------------------------------------
 
     GoRoute(
       path: Routes.splash,
@@ -64,15 +87,7 @@ final appRouter = GoRouter(
       builder: (context, state) => const PhotoOnboardingScreen(),
     ),
 
-    GoRoute(
-      path: Routes.intro,
-      builder: (context, state) => const IntroScreen(),
-    ),
-
-    // ------------------------------------------
     // AUTHENTICATION
-    // ------------------------------------------
-
     GoRoute(
       path: Routes.signIn,
       builder: (context, state) => const LoginScreen(),
@@ -91,63 +106,121 @@ final appRouter = GoRouter(
     GoRoute(
       path: Routes.verifyOtp,
       builder: (context, state) {
-        final email =
-            state.uri.queryParameters['email'] ?? '';
-
+        final email = state.uri.queryParameters['email'] ?? '';
         final purpose =
-            state.uri.queryParameters['purpose'] ??
-                'password-reset';
+            state.uri.queryParameters['purpose'] ?? 'password-reset';
 
-        return OtpVerificationScreen(
-          email: email,
-          purpose: purpose,
-        );
+        return OtpVerificationScreen(email: email, purpose: purpose);
       },
     ),
 
     GoRoute(
       path: Routes.resetPassword,
       builder: (context, state) {
-        final email =
-            state.uri.queryParameters['email'] ?? '';
+        final email = state.uri.queryParameters['email'] ?? '';
 
-        return ResetPasswordScreen(
-          email: email,
-        );
+        return ResetPasswordScreen(email: email);
       },
     ),
 
-    // ------------------------------------------
     // MAIN APPLICATION
-    // ------------------------------------------
+
+    // The five main tabs share one tab bar that stays on screen.
+    StatefulShellRoute.indexedStack(
+      builder: (context, state, navigationShell) =>
+          MainShell(navigationShell: navigationShell),
+      branches: [
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: Routes.home,
+              builder: (context, state) => const HomeScreen(),
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: Routes.games,
+              builder: (context, state) => const GamesScreen(),
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: Routes.news,
+              builder: (context, state) => const NewsScreen(),
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: Routes.roster,
+              builder: (context, state) => const RosterScreen(),
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: Routes.profile,
+              builder: (context, state) => const ProfileScreen(),
+            ),
+          ],
+        ),
+      ],
+    ),
+    GoRoute(
+      path: Routes.notifications,
+      builder: (context, state) => const NotificationsScreen(),
+    ),
+
+    // SPONSORS
+    GoRoute(
+      path: Routes.sponsors,
+      builder: (context, state) => const SponsorsScreen(),
+    ),
+
+    // ASK THE COACH
+    GoRoute(
+      path: Routes.askCoach,
+      builder: (context, state) => const AskCoachScreen(),
+    ),
+
+    // PROFILE
+    GoRoute(
+      path: Routes.accountSettings,
+      builder: (context, state) => const AccountSettingsScreen(),
+    ),
+
+    // LEGAL
+    GoRoute(
+      path: Routes.privacy,
+      builder: (context, state) => const PrivacyScreen(),
+    ),
 
     GoRoute(
-      path: Routes.home,
-      builder: (context, state) => const HomeScreen(),
-    ),
-
-    // ------------------------------------------
-    // SCREENS STILL UNDER DEVELOPMENT
-    // ------------------------------------------
-
-    _placeholder(
-      Routes.notifications,
-      'Notifications',
-    ),
-
-    _placeholder(
-      Routes.roster,
-      'Team & Roster',
-    ),
-
-    _placeholder(
-      Routes.privacy,
-      'Privacy Policy',
-    ),
-
-    _placeholder(
-      Routes.terms,
-      'Terms of Service',
+      path: Routes.terms,
+      builder: (context, state) => const TermsScreen(),
     ),
   ],
 );
+
+/// Opens [route] the right way: the five main tabs switch tabs (keeping the
+/// tab bar), every other page opens on top with a back button.
+void openRoute(BuildContext context, String route) {
+  const tabs = {
+    Routes.home,
+    Routes.games,
+    Routes.news,
+    Routes.roster,
+    Routes.profile,
+  };
+  if (tabs.contains(route)) {
+    context.go(route);
+  } else {
+    context.push(route);
+  }
+}

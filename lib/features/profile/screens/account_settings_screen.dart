@@ -1,15 +1,15 @@
-
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../app/theme/app_colors.dart';
+import '../../../app/theme/theme_controller.dart';
+import '../../../shared/widgets/settings_list.dart';
 
 class AccountSettingsScreen extends StatefulWidget {
   const AccountSettingsScreen({super.key});
 
   @override
-  State<AccountSettingsScreen> createState() =>
-      _AccountSettingsScreenState();
+  State<AccountSettingsScreen> createState() => _AccountSettingsScreenState();
 }
 
 class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
@@ -36,8 +36,7 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
 
     _gameReminders = preferences['game_reminders'] as bool? ?? true;
     _matchResults = preferences['match_results'] as bool? ?? true;
-    _teamAnnouncements =
-        preferences['team_announcements'] as bool? ?? true;
+    _teamAnnouncements = preferences['team_announcements'] as bool? ?? true;
     _newsUpdates = preferences['news_updates'] as bool? ?? true;
   }
 
@@ -66,7 +65,7 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
-          title: const Text('Change Password'),
+          title: const Text('Change password'),
           content: Form(
             key: formKey,
             child: Column(
@@ -75,10 +74,7 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
                 TextFormField(
                   controller: passwordController,
                   obscureText: true,
-                  decoration: const InputDecoration(
-                    labelText: 'New password',
-                    border: OutlineInputBorder(),
-                  ),
+                  decoration: const InputDecoration(labelText: 'New password'),
                   validator: (value) {
                     if (value == null || value.length < 8) {
                       return 'Password must be at least 8 characters.';
@@ -92,7 +88,6 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
                   obscureText: true,
                   decoration: const InputDecoration(
                     labelText: 'Confirm new password',
-                    border: OutlineInputBorder(),
                   ),
                   validator: (value) {
                     if (value != passwordController.text) {
@@ -115,10 +110,8 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
                   Navigator.pop(dialogContext, true);
                 }
               },
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.primary,
-              ),
-              child: const Text('Update Password'),
+              style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
+              child: const Text('Update password'),
             ),
           ],
         );
@@ -247,17 +240,12 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
   // Legal information
   // --------------------------------------------------
 
-  void _showLegalInformation({
-    required String title,
-    required String message,
-  }) {
+  void _showLegalInformation({required String title, required String message}) {
     showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(title),
-        content: SingleChildScrollView(
-          child: Text(message),
-        ),
+        content: SingleChildScrollView(child: Text(message)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
@@ -275,121 +263,118 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.surface,
-      appBar: AppBar(
-        title: const Text(
-          'Account Settings',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
-        backgroundColor: AppColors.surface,
-        elevation: 0,
+      appBar: AppBar(title: const Text('Account Settings')),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 30),
+        children: [
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _groupTitle('Appearance'),
+                  const _AppearancePicker(),
+                  const SizedBox(height: 14),
+                  SettingsGroup(
+                    title: 'Security',
+                    children: [
+                      SettingsRow(
+                        icon: Icons.lock_outline_rounded,
+                        title: 'Change password',
+                        subtitle: 'Set a new password for your account',
+                        loading: _changingPassword,
+                        onTap: _changePassword,
+                      ),
+                    ],
+                  ),
+                  SettingsGroup(
+                    title: 'Game-day alerts',
+                    footer: _savingPreferences
+                        ? 'Saving…'
+                        : 'Choose what DMV Soldiers can notify you about.',
+                    children: [
+                      _alertRow(
+                        icon: Icons.sports_basketball_outlined,
+                        title: 'Game reminders',
+                        value: _gameReminders,
+                        onChanged: (v) => _savePreferences(gameReminders: v),
+                      ),
+                      _alertRow(
+                        icon: Icons.scoreboard_outlined,
+                        title: 'Final scores',
+                        value: _matchResults,
+                        onChanged: (v) => _savePreferences(matchResults: v),
+                      ),
+                      _alertRow(
+                        icon: Icons.campaign_outlined,
+                        title: 'Team announcements',
+                        value: _teamAnnouncements,
+                        onChanged: (v) =>
+                            _savePreferences(teamAnnouncements: v),
+                      ),
+                      _alertRow(
+                        icon: Icons.article_outlined,
+                        title: 'News and updates',
+                        value: _newsUpdates,
+                        onChanged: (v) => _savePreferences(newsUpdates: v),
+                      ),
+                    ],
+                  ),
+                  SettingsGroup(
+                    title: 'Danger zone',
+                    footer:
+                        'Deleting your account removes your profile and '
+                        'personal data. This cannot be undone.',
+                    children: [
+                      SettingsRow(
+                        icon: Icons.delete_outline_rounded,
+                        title: 'Delete account',
+                        destructive: true,
+                        onTap: _showDeletionInformation,
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 30),
-          children: [
-            _sectionTitle('SECURITY'),
-            _settingsTile(
-              icon: Icons.lock_outline_rounded,
-              title: 'Change Password',
-              subtitle: 'Update your account password',
-              trailing: _changingPassword
-                  ? const SizedBox(
-                height: 18,
-                width: 18,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              )
-                  : null,
-              onTap: _changingPassword ? null : _changePassword,
-            ),
+    );
+  }
 
-            const SizedBox(height: 24),
+  Widget _groupTitle(String title) {
+    return Semantics(
+      header: true,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+        child: Text(
+          title.toUpperCase(),
+          style: Theme.of(context).textTheme.labelMedium?.copyWith(
+            color: AppColors.onSurfaceVariant,
+            letterSpacing: 1.2,
+          ),
+        ),
+      ),
+    );
+  }
 
-            _sectionTitle('NOTIFICATION PREFERENCES'),
-            if (_savingPreferences)
-              const LinearProgressIndicator(minHeight: 2),
-            _preferenceTile(
-              icon: Icons.sports_basketball_outlined,
-              title: 'Game reminders',
-              subtitle: 'Receive reminders about upcoming games',
-              value: _gameReminders,
-              onChanged: (value) =>
-                  _savePreferences(gameReminders: value),
-            ),
-            _preferenceTile(
-              icon: Icons.scoreboard_outlined,
-              title: 'Match results',
-              subtitle: 'Get notified when game results are available',
-              value: _matchResults,
-              onChanged: (value) =>
-                  _savePreferences(matchResults: value),
-            ),
-            _preferenceTile(
-              icon: Icons.campaign_outlined,
-              title: 'Team announcements',
-              subtitle: 'Important updates from DMV Soldiers',
-              value: _teamAnnouncements,
-              onChanged: (value) =>
-                  _savePreferences(teamAnnouncements: value),
-            ),
-            _preferenceTile(
-              icon: Icons.article_outlined,
-              title: 'News and updates',
-              subtitle: 'Receive the latest team news',
-              value: _newsUpdates,
-              onChanged: (value) =>
-                  _savePreferences(newsUpdates: value),
-            ),
-
-            const SizedBox(height: 24),
-
-            _sectionTitle('PRIVACY & ACCOUNT'),
-            _settingsTile(
-              icon: Icons.privacy_tip_outlined,
-              title: 'Privacy Policy',
-              subtitle: 'Read how your information is handled',
-              onTap: () => _showLegalInformation(
-                title: 'Privacy Policy',
-                message:
-                'The official DMV Soldiers Privacy Policy must be '
-                    'provided by the organisation before this section '
-                    'can display its approved legal terms.',
-              ),
-            ),
-            _settingsTile(
-              icon: Icons.description_outlined,
-              title: 'Terms of Service',
-              subtitle: 'Read the application terms',
-              onTap: () => _showLegalInformation(
-                title: 'Terms of Service',
-                message:
-                'The official DMV Soldiers Terms of Service must be '
-                    'provided by the organisation before this section '
-                    'can display its approved legal terms.',
-              ),
-            ),
-            _settingsTile(
-              icon: Icons.delete_outline_rounded,
-              title: 'Account Deletion',
-              subtitle: 'Permanently delete your fan account',
-              titleColor: AppColors.primary,
-              onTap: _showDeletionInformation,
-            ),
-
-            const SizedBox(height: 28),
-
-            Center(
-              child: Text(
-                'DMV SOLDIERS FAN APP',
-                style: TextStyle(
-                  color: AppColors.onSurfaceVariant,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 1.5,
-                ),
-              ),
-            ),
-          ],
+  Widget _alertRow({
+    required IconData icon,
+    required String title,
+    required bool value,
+    required ValueChanged<bool> onChanged,
+  }) {
+    return MergeSemantics(
+      child: SettingsRow(
+        icon: icon,
+        title: title,
+        onTap: _savingPreferences ? null : () => onChanged(!value),
+        trailing: Switch.adaptive(
+          value: value,
+          activeTrackColor: AppColors.primaryContainer,
+          onChanged: _savingPreferences ? null : onChanged,
         ),
       ),
     );
@@ -399,146 +384,123 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
     _showLegalInformation(
       title: 'Account Deletion',
       message:
-      'Account deletion must be processed securely by the DMV '
+          'Account deletion must be processed securely by the DMV '
           'Soldiers backend. The app must verify the signed-in user '
           'and remove their authentication account and associated '
           'personal data. This operation has not yet been connected '
           'to a secure backend function.',
     );
   }
+}
 
-  Widget _sectionTitle(String title) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Text(
-        title,
-        style: const TextStyle(
-          color: AppColors.onSurfaceVariant,
-          fontSize: 12,
-          fontWeight: FontWeight.bold,
-          letterSpacing: 1.1,
-        ),
-      ),
-    );
-  }
+/// Lets the fan pick the look: follow the phone, always light, or always
+/// dark. The change shows straight away and is remembered.
+class _AppearancePicker extends StatelessWidget {
+  const _AppearancePicker();
 
-  Widget _settingsTile({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required VoidCallback? onTap,
-    Widget? trailing,
-    Color? titleColor,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Material(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(14),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(14),
-          child: Container(
-            padding: const EdgeInsets.all(15),
-            decoration: BoxDecoration(
-              border: Border.all(color: AppColors.outlineVariant),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  icon,
-                  color: AppColors.primary,
-                  size: 23,
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        style: TextStyle(
-                          color: titleColor ?? AppColors.onSurface,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 14,
-                        ),
+  static const _options = [
+    (ThemeMode.system, Icons.brightness_auto_outlined, 'Automatic'),
+    (ThemeMode.light, Icons.light_mode_outlined, 'Light'),
+    (ThemeMode.dark, Icons.dark_mode_outlined, 'Dark'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: themeController,
+      builder: (context, current, _) => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Container(
+          padding: const EdgeInsets.all(6),
+          decoration: BoxDecoration(
+            color: AppColors.surfaceContainerLowest,
+            border: Border.all(color: AppColors.outlineVariant),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  for (final (mode, icon, label) in _options)
+                    Expanded(
+                      child: _AppearanceOption(
+                        icon: icon,
+                        label: label,
+                        selected: current == mode,
+                        onTap: () => themeController.setMode(mode),
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        subtitle,
-                        style: const TextStyle(
-                          color: AppColors.onSurfaceVariant,
-                          fontSize: 12,
-                        ),
-                      ),
-                    ],
+                    ),
+                ],
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(8, 10, 8, 6),
+                child: Text(
+                  current == ThemeMode.system
+                      ? 'Matches your phone: light by day, dark at night.'
+                      : current == ThemeMode.dark
+                      ? 'Easy on the eyes at night and in the arena.'
+                      : 'Bright and clear in daylight.',
+                  style: TextStyle(
+                    color: AppColors.onSurfaceVariant,
+                    fontSize: 12,
                   ),
                 ),
-                trailing ??
-                    const Icon(
-                      Icons.chevron_right_rounded,
-                      color: AppColors.onSurfaceVariant,
-                    ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
     );
   }
+}
 
-  Widget _preferenceTile({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required bool value,
-    required ValueChanged<bool> onChanged,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: 14,
-          vertical: 10,
-        ),
-        decoration: BoxDecoration(
-          border: Border.all(color: AppColors.outlineVariant),
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Row(
-          children: [
-            Icon(icon, color: AppColors.primary, size: 22),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      color: AppColors.onSurface,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 14,
-                    ),
+class _AppearanceOption extends StatelessWidget {
+  const _AppearanceOption({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = selected ? AppColors.primary : AppColors.onSurfaceVariant;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: '$label theme',
+      excludeSemantics: true,
+      child: Material(
+        color: selected ? AppColors.primaryFixed : Colors.transparent,
+        borderRadius: BorderRadius.circular(10),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(10),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+            child: Column(
+              children: [
+                Icon(icon, color: color, size: 24),
+                const SizedBox(height: 6),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: selected ? AppColors.onSurface : color,
+                    fontSize: 13,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    subtitle,
-                    style: const TextStyle(
-                      color: AppColors.onSurfaceVariant,
-                      fontSize: 12,
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
-            Switch(
-              value: value,
-              activeThumbColor: AppColors.primary,
-              onChanged: _savingPreferences ? null : onChanged,
-            ),
-          ],
+          ),
         ),
       ),
     );

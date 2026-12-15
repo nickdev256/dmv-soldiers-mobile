@@ -1,5 +1,6 @@
-
 import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../../shared/utils/us_phone.dart';
 
 class AuthService {
   final SupabaseClient _supabase = Supabase.instance.client;
@@ -14,22 +15,17 @@ class AuthService {
 
   bool get isAuthenticated => currentSession != null;
 
-  Stream<AuthState> get authStateChanges =>
-      _supabase.auth.onAuthStateChange;
+  Stream<AuthState> get authStateChanges => _supabase.auth.onAuthStateChange;
 
   // --------------------------------------------------
   // Helpers
   // --------------------------------------------------
 
-  String _normalizePhone(String value) {
-    var phone = value.trim();
-
-    if (phone.startsWith('00')) {
-      phone = '+${phone.substring(2)}';
-    }
-
-    return phone.replaceAll(RegExp(r'[\s\-().]'), '');
-  }
+  /// US numbers become +1XXXXXXXXXX; numbers typed with another country
+  /// code stay as typed (cleaned of spaces and dashes).
+  String _normalizePhone(String value) =>
+      UsPhone.toE164(value) ??
+      value.trim().replaceAll(RegExp(r'[\s\-().]'), '');
 
   // --------------------------------------------------
   // Registration with email
@@ -60,10 +56,7 @@ class AuthService {
     return _supabase.auth.signUp(
       email: cleanEmail,
       password: password,
-      data: {
-        'full_name': cleanName,
-        'phone': cleanPhone,
-      },
+      data: {'full_name': cleanName, 'phone': cleanPhone},
     );
   }
 
@@ -85,10 +78,9 @@ class AuthService {
       throw const AuthException('Full name is required.');
     }
 
-    if (!RegExp(r'^\+[1-9][0-9]{7,14}$')
-        .hasMatch(normalizedPhone)) {
+    if (!RegExp(r'^\+[1-9][0-9]{7,14}$').hasMatch(normalizedPhone)) {
       throw const AuthException(
-        'Enter a valid international phone number.',
+        'Enter a valid US phone number, e.g. ${UsPhone.example}.',
       );
     }
 
@@ -101,8 +93,7 @@ class AuthService {
       password: password,
       data: {
         'full_name': cleanName,
-        if (cleanEmail != null && cleanEmail.isNotEmpty)
-          'email': cleanEmail,
+        if (cleanEmail != null && cleanEmail.isNotEmpty) 'email': cleanEmail,
       },
     );
   }
@@ -117,8 +108,7 @@ class AuthService {
     required String password,
   }) async {
     final cleanEmail = email?.trim().toLowerCase();
-    final cleanPhone =
-    phone == null ? null : _normalizePhone(phone);
+    final cleanPhone = phone == null ? null : _normalizePhone(phone);
 
     final hasEmail = cleanEmail != null && cleanEmail.isNotEmpty;
     final hasPhone = cleanPhone != null && cleanPhone.isNotEmpty;
@@ -133,10 +123,9 @@ class AuthService {
       throw const AuthException('Password is required.');
     }
 
-    if (hasPhone &&
-        !RegExp(r'^\+[1-9][0-9]{7,14}$').hasMatch(cleanPhone)) {
+    if (hasPhone && !RegExp(r'^\+[1-9][0-9]{7,14}$').hasMatch(cleanPhone)) {
       throw const AuthException(
-        'Enter a valid international phone number.',
+        'Enter a valid US phone number, e.g. ${UsPhone.example}.',
       );
     }
 
@@ -181,9 +170,7 @@ class AuthService {
   // Resend email registration OTP
   // --------------------------------------------------
 
-  Future<void> resendEmailOtp({
-    required String email,
-  }) async {
+  Future<void> resendEmailOtp({required String email}) async {
     await _supabase.auth.resend(
       email: email.trim().toLowerCase(),
       type: OtpType.signup,
@@ -194,9 +181,7 @@ class AuthService {
   // Resend phone registration OTP
   // --------------------------------------------------
 
-  Future<void> resendPhoneOtp({
-    required String phone,
-  }) async {
+  Future<void> resendPhoneOtp({required String phone}) async {
     await _supabase.auth.resend(
       phone: _normalizePhone(phone),
       type: OtpType.sms,
@@ -207,9 +192,7 @@ class AuthService {
   // Password recovery through email
   // --------------------------------------------------
 
-  Future<void> forgotPassword({
-    required String email,
-  }) async {
+  Future<void> forgotPassword({required String email}) async {
     final cleanEmail = email.trim().toLowerCase();
 
     if (cleanEmail.isEmpty) {
@@ -223,9 +206,7 @@ class AuthService {
   // Resend password recovery email
   // --------------------------------------------------
 
-  Future<void> resendPasswordRecoveryOtp({
-    required String email,
-  }) async {
+  Future<void> resendPasswordRecoveryOtp({required String email}) async {
     final cleanEmail = email.trim().toLowerCase();
 
     if (cleanEmail.isEmpty) {
@@ -254,9 +235,7 @@ class AuthService {
   // Update password after recovery verification
   // --------------------------------------------------
 
-  Future<UserResponse> resetPassword({
-    required String newPassword,
-  }) async {
+  Future<UserResponse> resetPassword({required String newPassword}) async {
     if (currentSession == null) {
       throw const AuthException(
         'Your recovery session has expired. Please request a new code.',
@@ -269,19 +248,14 @@ class AuthService {
       );
     }
 
-    return _supabase.auth.updateUser(
-      UserAttributes(password: newPassword),
-    );
+    return _supabase.auth.updateUser(UserAttributes(password: newPassword));
   }
 
   // --------------------------------------------------
   // Update current user's profile metadata
   // --------------------------------------------------
 
-  Future<UserResponse> updateProfile({
-    String? fullName,
-    String? phone,
-  }) async {
+  Future<UserResponse> updateProfile({String? fullName, String? phone}) async {
     if (currentUser == null) {
       throw const AuthException(
         'You must be signed in to update your profile.',
@@ -294,9 +268,7 @@ class AuthService {
       final cleanName = fullName.trim();
 
       if (cleanName.isEmpty) {
-        throw const AuthException(
-          'Full name cannot be empty.',
-        );
+        throw const AuthException('Full name cannot be empty.');
       }
 
       attributes['full_name'] = cleanName;
@@ -305,10 +277,9 @@ class AuthService {
     if (phone != null) {
       final normalizedPhone = _normalizePhone(phone);
 
-      if (!RegExp(r'^\+[1-9][0-9]{7,14}$')
-          .hasMatch(normalizedPhone)) {
+      if (!RegExp(r'^\+[1-9][0-9]{7,14}$').hasMatch(normalizedPhone)) {
         throw const AuthException(
-          'Enter a valid international phone number.',
+          'Enter a valid US phone number, e.g. ${UsPhone.example}.',
         );
       }
 
@@ -316,14 +287,10 @@ class AuthService {
     }
 
     if (attributes.isEmpty) {
-      throw const AuthException(
-        'There are no profile changes to save.',
-      );
+      throw const AuthException('There are no profile changes to save.');
     }
 
-    return _supabase.auth.updateUser(
-      UserAttributes(data: attributes),
-    );
+    return _supabase.auth.updateUser(UserAttributes(data: attributes));
   }
 
   // --------------------------------------------------

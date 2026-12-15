@@ -1,145 +1,91 @@
-
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 
-import '../../../app/theme/app_colors.dart';
+import '../widgets/legal_page.dart';
 
 class TermsScreen extends StatelessWidget {
   const TermsScreen({super.key});
 
-  void _goBack(BuildContext context) {
-    context.go('/home');
-  }
-
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.surface,
-      appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () => _goBack(context),
-          tooltip: 'Back to Home',
-        ),
-        title: const Text(
-          'Terms of Service',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
-        backgroundColor: AppColors.surface,
-        foregroundColor: AppColors.onSurface,
-        elevation: 0,
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: const Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'DMV Soldiers Fan App',
-              style: TextStyle(
-                fontSize: 23,
-                fontWeight: FontWeight.bold,
-                color: AppColors.onSurface,
-              ),
-            ),
-            SizedBox(height: 8),
-            Text(
-              'Terms of Service',
-              style: TextStyle(
-                color: AppColors.onSurfaceVariant,
-              ),
-            ),
-            SizedBox(height: 24),
-            _TermsSection(
-              title: '1. Acceptance of Terms',
-              content:
-              'By accessing or using the DMV Soldiers Fan App, you agree to comply with these terms. If you do not agree, please discontinue use of the app.',
-            ),
-            _TermsSection(
-              title: '2. User Accounts',
-              content:
-              'You are responsible for maintaining the confidentiality of your account credentials and for activities carried out through your account.',
-            ),
-            _TermsSection(
-              title: '3. Acceptable Use',
-              content:
-              'Users must not use the app to post unlawful, abusive, threatening, misleading or harmful content, or to interfere with the proper operation of the app.',
-            ),
-            _TermsSection(
-              title: '4. User Submissions',
-              content:
-              'Questions, messages and other content submitted through the app may be reviewed by authorized administrators before being shared or answered.',
-            ),
-            _TermsSection(
-              title: '5. Intellectual Property',
-              content:
-              'Team names, logos, photographs, videos and other materials may be protected by intellectual property rights. Users must obtain permission before reproducing protected materials.',
-            ),
-            _TermsSection(
-              title: '6. External Services',
-              content:
-              'The app may link to external websites and services, including ticketing and video streaming providers. Their own terms and privacy policies apply when you use those services.',
-            ),
-            _TermsSection(
-              title: '7. Changes to the App',
-              content:
-              'Features and content may be updated, changed or removed as the app develops.',
-            ),
-            _TermsSection(
-              title: '8. Contact',
-              content:
-              'For questions about these terms, contact the DMV Soldiers administration through its official communication channels.',
-            ),
-            SizedBox(height: 20),
-            Text(
-              'This is a draft. The club should review and approve these terms before public release.',
-              style: TextStyle(
-                fontSize: 12,
-                fontStyle: FontStyle.italic,
-                color: AppColors.onSurfaceVariant,
-              ),
-            ),
+    final contact = LegalInfo.contact;
+    return LegalPage(
+      title: 'Terms of Service',
+      summary: const [
+        'You must be 13 or older to create an account.',
+        'Keep your account secure and be respectful.',
+        'Team names, logos and photos belong to DMV Soldiers.',
+        'Tickets and live streams are provided by other companies.',
+      ],
+      sections: [
+        const LegalSection('Agreeing to these terms', [
+          'By creating an account or using the DMV Soldiers Fan App, you '
+              'agree to these terms and to our Privacy Policy. If you do '
+              'not agree, please do not use the app.',
+        ]),
+        const LegalSection('Who can use the app', [
+          'You must be at least 13 years old to create an account. If you '
+              'are under 18, you confirm that a parent or guardian has '
+              'agreed to these terms for you.',
+        ]),
+        const LegalSection('Your account', [
+          'Give accurate information when you sign up, keep your password '
+              'private and tell us if you think someone else is using your '
+              'account. You are responsible for what happens under your '
+              'account.',
+        ]),
+        const LegalSection(
+          'Be a good teammate',
+          ['When using the app, you agree not to:'],
+          bullets: [
+            'Post anything unlawful, hateful, threatening, harassing or '
+                'misleading.',
+            'Pretend to be someone else, including a player or coach.',
+            'Share other people\'s personal information.',
+            'Try to break, overload or get unauthorized access to the app.',
+            'Use the app to advertise or spam.',
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _TermsSection extends StatelessWidget {
-  final String title;
-  final String content;
-
-  const _TermsSection({
-    required this.title,
-    required this.content,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 23),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            style: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
-              color: AppColors.onSurface,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            content,
-            style: const TextStyle(
-              height: 1.6,
-              color: AppColors.onSurfaceVariant,
-            ),
-          ),
-        ],
-      ),
+        const LegalSection('Questions you send', [
+          'Questions sent through Ask the Coach are reviewed by the team '
+              'before they are answered. By sending one, you allow DMV '
+              'Soldiers to answer and share it, with your first name, in '
+              'team updates. We may decline to answer any question.',
+        ]),
+        const LegalSection('Team content', [
+          'The DMV Soldiers name, logo, photos, videos and other content in '
+              'the app belong to DMV Soldiers or its partners. You may view '
+              'and share them for personal, non-commercial use, but not '
+              'copy, sell or change them without permission.',
+        ]),
+        const LegalSection('Tickets, streams and partners', [
+          'Ticket sales, live streams and partner offers are provided by '
+              'other companies. Their own terms and prices apply, and DMV '
+              'Soldiers is not responsible for their services.',
+        ]),
+        const LegalSection('Game information', [
+          'We work hard to keep schedules, scores and rosters accurate, but '
+              'games can move and details can change. Always check official '
+              'announcements before traveling to a game.',
+        ]),
+        const LegalSection('The app is provided "as is"', [
+          'The app is provided as is and as available. To the extent the '
+              'law allows, DMV Soldiers is not liable for indirect or '
+              'consequential losses from using the app, or for times when '
+              'it is unavailable.',
+        ]),
+        const LegalSection('Closing accounts', [
+          'You can delete your account at any time in Account Settings. We '
+              'may suspend or close accounts that break these terms.',
+        ]),
+        const LegalSection('Changes', [
+          'We may update the app and these terms. If we make important '
+              'changes, we will tell you in the app first. Using the app '
+              'after that means you accept the new terms.',
+        ]),
+        LegalSection('Contact us', [
+          'Questions about these terms? Contact $contact.',
+        ]),
+      ],
     );
   }
 }

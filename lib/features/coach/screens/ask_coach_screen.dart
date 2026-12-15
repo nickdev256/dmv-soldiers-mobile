@@ -1,8 +1,10 @@
-
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../app/router.dart';
 import '../../../app/theme/app_colors.dart';
+import '../../../shared/widgets/form_widgets.dart';
+import '../../../shared/widgets/photo_header.dart';
 
 class AskCoachScreen extends StatefulWidget {
   const AskCoachScreen({super.key});
@@ -12,191 +14,217 @@ class AskCoachScreen extends StatefulWidget {
 }
 
 class _AskCoachScreenState extends State<AskCoachScreen> {
+  static const _topics = [
+    'Game day',
+    'Training',
+    'Players',
+    'Tryouts',
+    'Other',
+  ];
+  static const _maxLength = 1000;
+
   final _formKey = GlobalKey<FormState>();
-  final _subjectController = TextEditingController();
   final _questionController = TextEditingController();
+  String? _topic;
+  bool _showTopicError = false;
 
   @override
   void dispose() {
-    _subjectController.dispose();
     _questionController.dispose();
     super.dispose();
   }
 
   void _goBack() {
-    context.go('/home');
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go(Routes.home);
+    }
   }
 
-  void _validateQuestion() {
-    if (!_formKey.currentState!.validate()) return;
+  void _submit() {
+    setState(() => _showTopicError = _topic == null);
+    final valid = _formKey.currentState!.validate();
+    if (!valid || _topic == null) return;
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Your question is valid. It has not been sent yet.',
+    // Not connected yet: questions are not stored or sent anywhere.
+    FocusScope.of(context).unfocus();
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        icon: Icon(Icons.schedule_send_rounded, color: AppColors.primary),
+        title: const Text('Almost there'),
+        content: const Text(
+          'Your question looks great. Sending questions to the coach is '
+          'switching on soon, so it has not been sent yet.',
         ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('OK'),
+          ),
+        ],
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+
     return Scaffold(
-      backgroundColor: AppColors.surface,
       appBar: AppBar(
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
+          icon: const Icon(Icons.arrow_back_rounded),
           onPressed: _goBack,
-          tooltip: 'Back to Home',
+          tooltip: 'Back',
         ),
-        title: const Text(
-          'Ask the Coach',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
-        backgroundColor: AppColors.surface,
-        foregroundColor: AppColors.onSurface,
-        elevation: 0,
+        title: const Text('Ask the Coach'),
       ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(22),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF123653),
-                    borderRadius: BorderRadius.circular(18),
-                  ),
-                  child: const Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+      body: GestureDetector(
+        onTap: () => FocusScope.of(context).unfocus(),
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+          children: [
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 560),
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Icon(
-                        Icons.sports_basketball_rounded,
-                        color: Color(0xFFFFB74D),
-                        size: 35,
-                      ),
-                      SizedBox(height: 15),
-                      Text(
-                        'Connect with the Coach',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 21,
-                          fontWeight: FontWeight.bold,
+                      PhotoCard(
+                        image: TeamPhotos.coachHuddle,
+                        alignment: const Alignment(-0.3, -0.4),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'GOT A QUESTION\nFOR COACH?',
+                                    style: text.headlineSmall?.copyWith(
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    'Ask about the team, training or game '
+                                    'day. The best ones get answered in '
+                                    'team updates.',
+                                    style: text.bodyMedium?.copyWith(
+                                      color: Colors.white.withValues(
+                                        alpha: 0.78,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Container(
+                              width: 56,
+                              height: 56,
+                              decoration: BoxDecoration(
+                                color: AppColors.primaryContainer,
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
+                                Icons.sports_rounded,
+                                color: Colors.white,
+                                size: 28,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                      SizedBox(height: 8),
-                      Text(
-                        'Have a question about the team, training or basketball? Write it below.',
-                        style: TextStyle(
-                          color: Colors.white70,
-                          height: 1.5,
+                      const SizedBox(height: 26),
+                      LabeledField(
+                        label: 'Topic',
+                        child: Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (final t in _topics)
+                              ChoiceChip(
+                                label: Text(t),
+                                selected: _topic == t,
+                                onSelected: (_) => setState(() {
+                                  _topic = t;
+                                  _showTopicError = false;
+                                }),
+                              ),
+                          ],
                         ),
+                      ),
+                      if (_showTopicError)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6, left: 4),
+                          child: Text(
+                            'Pick a topic.',
+                            style: text.bodySmall?.copyWith(
+                              color: AppColors.error,
+                            ),
+                          ),
+                        ),
+                      const SizedBox(height: 22),
+                      LabeledField(
+                        label: 'Your question',
+                        child: TextFormField(
+                          controller: _questionController,
+                          minLines: 5,
+                          maxLines: 9,
+                          maxLength: _maxLength,
+                          textCapitalization: TextCapitalization.sentences,
+                          decoration: const InputDecoration(
+                            hintText: 'What would you like to ask?',
+                            alignLabelWithHint: true,
+                          ),
+                          validator: (value) {
+                            if (value == null || value.trim().length < 10) {
+                              return 'Write at least 10 characters.';
+                            }
+                            return null;
+                          },
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(
+                            Icons.info_outline_rounded,
+                            size: 16,
+                            color: AppColors.onSurfaceVariant,
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              'Questions are read by the team before they are '
+                              'answered. Keep it friendly and do not share '
+                              'personal details like your address or phone.',
+                              style: text.bodySmall,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 22),
+                      FilledButton.icon(
+                        onPressed: _submit,
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size.fromHeight(54),
+                        ),
+                        icon: const Icon(Icons.send_rounded, size: 20),
+                        label: const Text('Send question'),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 28),
-                const Text(
-                  'Question subject',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.onSurface,
-                  ),
-                ),
-                const SizedBox(height: 9),
-                TextFormField(
-                  controller: _subjectController,
-                  decoration: _decoration(
-                    'e.g. Training and preparation',
-                    Icons.subject_rounded,
-                  ),
-                  validator: (value) {
-                    if (value == null || value.trim().isEmpty) {
-                      return 'Enter a subject.';
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 22),
-                const Text(
-                  'Your question',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.onSurface,
-                  ),
-                ),
-                const SizedBox(height: 9),
-                TextFormField(
-                  controller: _questionController,
-                  minLines: 6,
-                  maxLines: 9,
-                  maxLength: 1000,
-                  decoration: _decoration(
-                    'Write your question here...',
-                    Icons.chat_bubble_outline_rounded,
-                  ),
-                  validator: (value) {
-                    if (value == null || value.trim().length < 10) {
-                      return 'Please enter at least 10 characters.';
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 20),
-                SizedBox(
-                  width: double.infinity,
-                  height: 54,
-                  child: ElevatedButton.icon(
-                    onPressed: _validateQuestion,
-                    icon: const Icon(Icons.send_rounded),
-                    label: const Text(
-                      'Review Question',
-                      style: TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
+              ),
             ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  InputDecoration _decoration(String hint, IconData icon) {
-    return InputDecoration(
-      hintText: hint,
-      prefixIcon: Icon(
-        icon,
-        color: AppColors.onSurfaceVariant,
-      ),
-      filled: true,
-      fillColor: Colors.white,
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: AppColors.outlineVariant),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: AppColors.outlineVariant),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(
-          color: AppColors.primary,
-          width: 1.5,
+          ],
         ),
       ),
     );

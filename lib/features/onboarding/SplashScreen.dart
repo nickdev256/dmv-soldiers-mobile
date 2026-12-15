@@ -234,7 +234,7 @@ class _Tagline extends StatelessWidget {
                   style: base?.copyWith(
                     fontSize: 20,
                     height: 1,
-                    color: AppColors.onSurface,
+                    color: AppPalette.light.onSurface,
                     letterSpacing: 4 + 8 * (1 - t),
                   ),
                 ),
@@ -244,14 +244,14 @@ class _Tagline extends StatelessWidget {
                   height: 4,
                   alignment: Alignment.centerLeft,
                   decoration: BoxDecoration(
-                    color: AppColors.surfaceContainerHigh,
+                    color: AppPalette.light.surfaceContainerHigh,
                     borderRadius: BorderRadius.circular(2),
                   ),
                   child: FractionallySizedBox(
                     widthFactor: bar.value,
                     child: Container(
                       decoration: BoxDecoration(
-                        color: AppColors.primaryContainer,
+                        color: AppPalette.light.primaryContainer,
                         borderRadius: BorderRadius.circular(2),
                       ),
                     ),
@@ -275,10 +275,10 @@ class _RipplePainter extends CustomPainter {
   final Animation<double> progress;
   final double base;
 
-  static const _colors = [
-    AppColors.primaryContainer,
-    AppColors.tertiaryContainer,
-    AppColors.primaryFixedDim,
+  static List<Color> get _colors => [
+    AppPalette.light.primaryContainer,
+    AppPalette.light.tertiaryContainer,
+    AppPalette.light.primaryFixedDim,
   ];
 
   @override

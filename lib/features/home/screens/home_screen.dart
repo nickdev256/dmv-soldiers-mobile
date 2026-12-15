@@ -1,5 +1,5 @@
-
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/router.dart';
@@ -10,13 +10,41 @@ import '../widgets/home_hero.dart';
 import '../widgets/next_game_card.dart';
 import '../widgets/latest_news.dart';
 import '../widgets/highlights_section.dart';
-import '../widgets/team_shortcuts.dart';
 import '../widgets/sponsors_section.dart';
+import '../widgets/home_skeleton.dart';
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
   static const double _maxContentWidth = 760;
+
+  /// True while the dashboard data is loading; the skeleton shows meanwhile.
+  bool _loading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final load = _loadDashboard();
+    if (load != null) {
+      _loading = true;
+      load.whenComplete(() {
+        if (mounted) setState(() => _loading = false);
+      });
+    }
+  }
+
+  /// Fetches the dashboard data (next game, news, highlights...).
+  ///
+  /// Returns null while Home still uses its built-in sample data, so no
+  /// skeleton is shown. When Supabase is connected, return the fetch here,
+  /// e.g. `return dashboardRepository.load();`, and the skeleton will show
+  /// automatically until it finishes.
+  Future<void>? _loadDashboard() => null;
 
   Future<void> _refresh() async {
     // Dashboard data refresh can be connected to Supabase here.
@@ -25,36 +53,50 @@ class HomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.surface,
-      body: SafeArea(
-        bottom: false,
-        child: RefreshIndicator(
-          color: AppColors.primary,
-          onRefresh: _refresh,
-          child: CustomScrollView(
-            physics: const AlwaysScrollableScrollPhysics(
-              parent: BouncingScrollPhysics(),
-            ),
-            slivers: [
-              SliverToBoxAdapter(
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(
-                      maxWidth: _maxContentWidth,
+    // Home has no app bar, so set the clock/battery colour here:
+    // dark icons on the light theme, light icons on the dark theme.
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: AppColors.isDark
+          ? SystemUiOverlayStyle.light
+          : SystemUiOverlayStyle.dark,
+      child: Scaffold(
+        backgroundColor: AppColors.surface,
+        body: SafeArea(
+          bottom: false,
+          child: RefreshIndicator(
+            color: AppColors.primary,
+            onRefresh: _refresh,
+            child: CustomScrollView(
+              physics: _loading
+                  ? const NeverScrollableScrollPhysics()
+                  : const AlwaysScrollableScrollPhysics(
+                      parent: BouncingScrollPhysics(),
                     ),
-                    child: const Padding(
-                      padding: EdgeInsets.fromLTRB(20, 12, 20, 30),
-                      child: _HomeContent(),
+              slivers: [
+                SliverToBoxAdapter(
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        maxWidth: _maxContentWidth,
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 12, 20, 30),
+                        // Fade from the skeleton to the real content.
+                        child: AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 350),
+                          child: _loading
+                              ? const HomeSkeleton()
+                              : const _HomeContent(),
+                        ),
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
-      bottomNavigationBar: const _HomeBottomNav(),
     );
   }
 }
@@ -72,48 +114,33 @@ class _HomeContent extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const DashboardHeader(),
-        const SizedBox(height: 24),
+        const SizedBox(height: 18),
 
         const HomeHero(),
-        const SizedBox(height: 28),
-
-        const _SectionHeading(
-          title: 'Game Day',
-          subtitle: 'Stay ready for the next matchup.',
-          icon: Icons.sports_basketball_rounded,
-        ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 20),
 
         const NextGameCard(),
-        const SizedBox(height: 28),
+        const SizedBox(height: 32),
 
-        const _SectionHeading(
-          title: 'Quick Access',
-          subtitle: 'Everything you need, right here.',
-          icon: Icons.grid_view_rounded,
-        ),
-        const SizedBox(height: 14),
-
+        const _SectionHeading(title: 'Quick Access'),
+        const SizedBox(height: 12),
         const _QuickActions(),
         const SizedBox(height: 32),
 
-        const LatestNews(),
+        LatestNews(
+          horizontal: true,
+          onSeeAll: () => openRoute(context, Routes.news),
+        ),
         const SizedBox(height: 32),
 
         const HighlightsSection(),
         const SizedBox(height: 32),
 
-        const TeamShortcuts(),
-        const SizedBox(height: 32),
-
-        const _CommunityCard(),
-        const SizedBox(height: 16),
-
         const _AskCoachCard(),
         const SizedBox(height: 32),
 
         const SponsorsSection(),
-        const SizedBox(height: 30),
+        const SizedBox(height: 36),
 
         const _HomeFooter(),
       ],
@@ -126,59 +153,15 @@ class _HomeContent extends StatelessWidget {
 // -----------------------------------------------------------------------------
 
 class _SectionHeading extends StatelessWidget {
-  const _SectionHeading({
-    required this.title,
-    required this.subtitle,
-    required this.icon,
-  });
+  const _SectionHeading({required this.title});
 
   final String title;
-  final String subtitle;
-  final IconData icon;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        Container(
-          height: 42,
-          width: 42,
-          decoration: BoxDecoration(
-            color: AppColors.primaryContainer.withValues(alpha: 0.13),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Icon(
-            icon,
-            color: AppColors.primary,
-            size: 22,
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: theme.textTheme.titleLarge?.copyWith(
-                  color: AppColors.onSurface,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(height: 3),
-              Text(
-                subtitle,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: AppColors.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
+    return Semantics(
+      header: true,
+      child: Text(title, style: Theme.of(context).textTheme.headlineMedium),
     );
   }
 }
@@ -227,13 +210,11 @@ class _QuickActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textScale =
-        MediaQuery.textScalerOf(context).scale(14) / 14;
+    final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final columns =
-        constraints.maxWidth >= 340 && textScale <= 1.3 ? 4 : 2;
+        final columns = constraints.maxWidth >= 340 && textScale <= 1.3 ? 4 : 2;
 
         const gap = 12.0;
 
@@ -257,9 +238,7 @@ class _QuickActions extends StatelessWidget {
 }
 
 class _QuickActionTile extends StatelessWidget {
-  const _QuickActionTile({
-    required this.data,
-  });
+  const _QuickActionTile({required this.data});
 
   final _QuickActionData data;
 
@@ -268,16 +247,13 @@ class _QuickActionTile extends StatelessWidget {
     final theme = Theme.of(context);
 
     return Material(
-      color: Colors.white,
+      color: AppColors.surfaceContainerLowest,
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
-        onTap: () => context.push(data.route),
+        onTap: () => openRoute(context, data.route),
         child: Container(
-          padding: const EdgeInsets.symmetric(
-            vertical: 18,
-            horizontal: 8,
-          ),
+          padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 8),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
@@ -294,11 +270,7 @@ class _QuickActionTile extends StatelessWidget {
                   color: AppColors.primaryContainer.withValues(alpha: 0.13),
                   borderRadius: BorderRadius.circular(14),
                 ),
-                child: Icon(
-                  data.icon,
-                  color: AppColors.primary,
-                  size: 24,
-                ),
+                child: Icon(data.icon, color: AppColors.primary, size: 24),
               ),
               const SizedBox(height: 10),
               Text(
@@ -313,73 +285,6 @@ class _QuickActionTile extends StatelessWidget {
               ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-// -----------------------------------------------------------------------------
-// Community card
-// -----------------------------------------------------------------------------
-
-class _CommunityCard extends StatelessWidget {
-  const _CommunityCard();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(18),
-      child: Container(
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(
-            color: AppColors.outlineVariant.withValues(alpha: 0.65),
-          ),
-        ),
-        child: Row(
-          children: [
-            Container(
-              height: 54,
-              width: 54,
-              decoration: BoxDecoration(
-                color: AppColors.secondary.withValues(alpha: 0.10),
-                borderRadius: BorderRadius.circular(15),
-              ),
-              child: const Icon(
-                Icons.volunteer_activism_rounded,
-                color: AppColors.secondary,
-                size: 27,
-              ),
-            ),
-            const SizedBox(width: 15),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Beyond the Game',
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      color: AppColors.onSurface,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  const SizedBox(height: 5),
-                  Text(
-                    'Discover our community activities and initiatives.',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: AppColors.onSurfaceVariant,
-                      height: 1.5,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
         ),
       ),
     );
@@ -453,10 +358,7 @@ class _AskCoachCard extends StatelessWidget {
               const SizedBox(height: 20),
               FilledButton.icon(
                 onPressed: () => context.push(Routes.askCoach),
-                icon: const Icon(
-                  Icons.send_rounded,
-                  size: 18,
-                ),
+                icon: const Icon(Icons.send_rounded, size: 18),
                 label: const Text('Send a Question'),
                 style: FilledButton.styleFrom(
                   backgroundColor: Colors.white,
@@ -488,7 +390,9 @@ class _HomeFooter extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
+        const SizedBox(width: double.infinity),
         Container(
           width: 42,
           height: 3,
@@ -523,117 +427,6 @@ class _HomeFooter extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-// -----------------------------------------------------------------------------
-// Bottom navigation
-// -----------------------------------------------------------------------------
-
-class _HomeBottomNav extends StatelessWidget {
-  const _HomeBottomNav();
-
-  void _onSelected(BuildContext context, int index) {
-    switch (index) {
-      case 0:
-        context.go(Routes.home);
-        break;
-
-      case 1:
-        context.go(Routes.games);
-        break;
-
-      case 2:
-      // News is currently displayed on the home dashboard.
-        context.go(Routes.home);
-        break;
-
-      case 3:
-        context.go(Routes.roster);
-        break;
-
-      case 4:
-        context.go(Routes.profile);
-        break;
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border(
-          top: BorderSide(
-            color: AppColors.outlineVariant.withValues(alpha: 0.55),
-          ),
-        ),
-      ),
-      child: NavigationBarTheme(
-        data: NavigationBarThemeData(
-          backgroundColor: Colors.white,
-          surfaceTintColor: Colors.transparent,
-          elevation: 0,
-          height: 68,
-          indicatorColor:
-          AppColors.primaryContainer.withValues(alpha: 0.15),
-          iconTheme: WidgetStateProperty.resolveWith((states) {
-            final selected = states.contains(WidgetState.selected);
-
-            return IconThemeData(
-              size: 24,
-              color: selected
-                  ? AppColors.primary
-                  : AppColors.onSurfaceVariant,
-            );
-          }),
-          labelTextStyle: WidgetStateProperty.resolveWith((states) {
-            final selected = states.contains(WidgetState.selected);
-
-            return theme.textTheme.labelSmall?.copyWith(
-              color: selected
-                  ? AppColors.primary
-                  : AppColors.onSurfaceVariant,
-              fontWeight:
-              selected ? FontWeight.w800 : FontWeight.w500,
-            );
-          }),
-        ),
-        child: NavigationBar(
-          selectedIndex: 0,
-          onDestinationSelected: (index) => _onSelected(context, index),
-          destinations: const [
-            NavigationDestination(
-              icon: Icon(Icons.home_outlined),
-              selectedIcon: Icon(Icons.home_rounded),
-              label: 'Home',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.sports_basketball_outlined),
-              selectedIcon: Icon(Icons.sports_basketball_rounded),
-              label: 'Games',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.article_outlined),
-              selectedIcon: Icon(Icons.article_rounded),
-              label: 'News',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.groups_outlined),
-              selectedIcon: Icon(Icons.groups_rounded),
-              label: 'Team',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.person_outline_rounded),
-              selectedIcon: Icon(Icons.person_rounded),
-              label: 'Profile',
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

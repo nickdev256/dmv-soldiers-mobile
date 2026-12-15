@@ -1,8 +1,8 @@
-
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../app/theme/app_colors.dart';
+import '../../../shared/widgets/skeleton.dart';
 
 class HighlightsSection extends StatefulWidget {
   const HighlightsSection({
@@ -26,9 +26,7 @@ class _HighlightsSectionState extends State<HighlightsSection> {
   Future<void> _openVideo(String? url) async {
     if (url == null || url.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Video link has not been added yet.'),
-        ),
+        const SnackBar(content: Text('Video link has not been added yet.')),
       );
       return;
     }
@@ -38,9 +36,9 @@ class _HighlightsSectionState extends State<HighlightsSection> {
     if (uri == null ||
         !uri.hasScheme ||
         !['http', 'https'].contains(uri.scheme)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Invalid video link.')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Invalid video link.')));
       return;
     }
 
@@ -51,15 +49,15 @@ class _HighlightsSectionState extends State<HighlightsSection> {
       );
 
       if (!launched && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Unable to open video.')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Unable to open video.')));
       }
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Unable to open video.')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Unable to open video.')));
       }
     }
   }
@@ -85,15 +83,16 @@ class _HighlightsSectionState extends State<HighlightsSection> {
               ),
             ),
             TextButton(
-              onPressed: widget.onViewAll ??
-                      () {
+              onPressed:
+                  widget.onViewAll ??
+                  () {
                     setState(() {
                       _showAll = !_showAll;
                     });
                   },
               child: Text(
                 _showAll ? 'Show less' : 'View all',
-                style: const TextStyle(
+                style: TextStyle(
                   color: AppColors.primary,
                   fontWeight: FontWeight.w600,
                 ),
@@ -111,8 +110,9 @@ class _HighlightsSectionState extends State<HighlightsSection> {
                 icon: Icons.photo_library_outlined,
                 title: 'Photo Gallery',
                 subtitle: 'Moments from the court',
-                onTap: widget.onPhotosTap ??
-                        () => _showMessage('Photo gallery is not connected yet.'),
+                onTap:
+                    widget.onPhotosTap ??
+                    () => _showMessage('Photo gallery is not connected yet.'),
               ),
             ),
             const SizedBox(width: 12),
@@ -122,8 +122,9 @@ class _HighlightsSectionState extends State<HighlightsSection> {
                 title: 'Video Highlights',
                 subtitle: 'Watch memorable plays',
                 onTap: () {
-                  if (widget.highlights.any((item) =>
-                  item.type == HighlightType.video)) {
+                  if (widget.highlights.any(
+                    (item) => item.type == HighlightType.video,
+                  )) {
                     setState(() {
                       _showAll = true;
                     });
@@ -139,7 +140,7 @@ class _HighlightsSectionState extends State<HighlightsSection> {
         if (widget.highlights.isNotEmpty) ...[
           const SizedBox(height: 20),
 
-          const Text(
+          Text(
             'Latest Moments',
             style: TextStyle(
               color: AppColors.onSurface,
@@ -154,8 +155,7 @@ class _HighlightsSectionState extends State<HighlightsSection> {
             itemCount: visibleHighlights.length,
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            gridDelegate:
-            const SliverGridDelegateWithFixedCrossAxisCount(
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: 2,
               crossAxisSpacing: 12,
               mainAxisSpacing: 12,
@@ -187,9 +187,9 @@ class _HighlightsSectionState extends State<HighlightsSection> {
   }
 
   void _showMessage(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   Widget _emptyState() {
@@ -201,7 +201,7 @@ class _HighlightsSectionState extends State<HighlightsSection> {
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: AppColors.outlineVariant),
       ),
-      child: const Column(
+      child: Column(
         children: [
           Icon(
             Icons.video_library_outlined,
@@ -232,10 +232,7 @@ class _HighlightsSectionState extends State<HighlightsSection> {
   }
 }
 
-enum HighlightType {
-  photo,
-  video,
-}
+enum HighlightType { photo, video }
 
 class GameHighlight {
   final String title;
@@ -292,18 +289,14 @@ class _MediaCategoryCard extends StatelessWidget {
                   color: AppColors.primary.withValues(alpha: 0.10),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: Icon(
-                  icon,
-                  color: AppColors.primary,
-                  size: 23,
-                ),
+                child: Icon(icon, color: AppColors.primary, size: 23),
               ),
               const Spacer(),
               Text(
                 title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                   color: AppColors.onSurface,
                   fontWeight: FontWeight.bold,
                   fontSize: 12,
@@ -313,7 +306,7 @@ class _MediaCategoryCard extends StatelessWidget {
               Text(
                 subtitle,
                 maxLines: 2,
-                style: const TextStyle(
+                style: TextStyle(
                   color: AppColors.onSurfaceVariant,
                   fontSize: 10,
                 ),
@@ -330,10 +323,7 @@ class _HighlightItem extends StatelessWidget {
   final GameHighlight highlight;
   final VoidCallback onTap;
 
-  const _HighlightItem({
-    required this.highlight,
-    required this.onTap,
-  });
+  const _HighlightItem({required this.highlight, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -360,7 +350,7 @@ class _HighlightItem extends StatelessWidget {
                   children: [
                     if (highlight.imageUrl != null &&
                         highlight.imageUrl!.isNotEmpty)
-                      Image.network(
+                      SkeletonNetworkImage(
                         highlight.imageUrl!,
                         fit: BoxFit.cover,
                         errorBuilder: (_, __, ___) => _placeholder(),
@@ -415,7 +405,7 @@ class _HighlightItem extends StatelessWidget {
                       highlight.title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: AppColors.onSurface,
                         fontWeight: FontWeight.bold,
                         fontSize: 12,
@@ -426,7 +416,7 @@ class _HighlightItem extends StatelessWidget {
                       highlight.description,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: AppColors.onSurfaceVariant,
                         fontSize: 10,
                       ),

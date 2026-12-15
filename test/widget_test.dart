@@ -1,14 +1,34 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:dmv_soldiers/features/onboarding/SplashScreen.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:dmv_soldiers/app/app.dart';
 import 'package:dmv_soldiers/app/router.dart';
+import 'package:dmv_soldiers/app/theme/app_colors.dart';
+import 'package:dmv_soldiers/app/theme/theme_controller.dart';
 import 'package:dmv_soldiers/features/auth/screens/login_screen.dart';
+import 'package:dmv_soldiers/features/games/screens/games_screen.dart';
+import 'package:dmv_soldiers/features/roster/screens/roster_screen.dart';
 
 void main() {
+  // Hold the Home photo slideshow still (as with the phone's "reduce
+  // motion" setting) so pumpAndSettle can finish.
+  setUp(() {
+    TestWidgetsFlutterBinding
+        .instance
+        .platformDispatcher
+        .accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(
+      disableAnimations: true,
+    );
+  });
+  tearDown(() {
+    TestWidgetsFlutterBinding.instance.platformDispatcher
+        .clearAccessibilityFeaturesTestValue();
+  });
+
   setUpAll(() async {
     GoogleFonts.config.allowRuntimeFetching = false;
     // Nico's sign-in screen needs Supabase; a dummy one is enough for tests.
@@ -65,6 +85,8 @@ void main() {
     await tapText(tester, 'NEXT');
     expect(find.text('FEEL THE'), findsOneWidget);
     await tapText(tester, 'NEXT');
+    expect(find.text('DMV SOLDIERS.'), findsOneWidget);
+    await tapText(tester, 'NEXT');
     expect(find.byType(LoginScreen), findsOneWidget);
   });
 
@@ -79,10 +101,10 @@ void main() {
     await startApp(tester, size: const Size(320, 568));
     await passSplash(tester);
     expect(tester.takeException(), isNull);
-    await tapText(tester, 'NEXT');
-    expect(tester.takeException(), isNull);
-    await tapText(tester, 'NEXT');
-    expect(tester.takeException(), isNull);
+    for (var i = 0; i < 3; i++) {
+      await tapText(tester, 'NEXT');
+      expect(tester.takeException(), isNull);
+    }
   });
 
   testWidgets('tapping the splash skips the wait', (tester) async {
@@ -91,6 +113,61 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('LACE UP.'), findsOneWidget);
     await tester.pump(SplashScreen.duration);
+  });
+
+  testWidgets('tab bar stays on screen when switching tabs', (tester) async {
+    tester.view.physicalSize = const Size(390, 844) * 3;
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    appRouter.go(Routes.home);
+    await tester.pumpWidget(const DmvSoldiersApp());
+    await tester.pumpAndSettle();
+
+    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.byType(NavigationDestination), findsNWidgets(5));
+
+    await tester.tap(find.text('Games'));
+    await tester.pumpAndSettle();
+    expect(find.byType(GamesScreen), findsOneWidget);
+    expect(find.byType(NavigationBar), findsOneWidget);
+
+    await tester.tap(find.text('Team'));
+    await tester.pumpAndSettle();
+    expect(find.byType(RosterScreen), findsOneWidget);
+    expect(find.byType(NavigationBar), findsOneWidget);
+  });
+
+  testWidgets('switching theme recolours screens straight away', (
+    tester,
+  ) async {
+    addTearDown(() => themeController.value = ThemeMode.system);
+    appRouter.go(Routes.home);
+    themeController.value = ThemeMode.light;
+    await tester.pumpWidget(const DmvSoldiersApp());
+    await tester.pumpAndSettle();
+
+    Color background() =>
+        tester.widget<Scaffold>(find.byType(Scaffold).last).backgroundColor ??
+        Theme.of(
+          tester.element(find.byType(Scaffold).last),
+        ).scaffoldBackgroundColor;
+
+    expect(AppColors.isDark, isFalse);
+    expect(background(), AppPalette.light.surface);
+
+    themeController.value = ThemeMode.dark;
+    await tester.pumpAndSettle();
+    expect(AppColors.isDark, isTrue);
+    expect(background(), AppPalette.dark.surface);
+  });
+
+  test('theme choice is remembered after a restart', () async {
+    SharedPreferences.setMockInitialValues({});
+    await ThemeController().setMode(ThemeMode.dark);
+
+    final afterRestart = ThemeController();
+    await afterRestart.load();
+    expect(afterRestart.value, ThemeMode.dark);
   });
 }
 
