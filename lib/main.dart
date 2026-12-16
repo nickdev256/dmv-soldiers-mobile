@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -13,7 +14,8 @@ Future<void> main() async {
     publishableKey: SupabaseConfig.publishableKey,
   );
 
-  await themeController.load();
-
   runApp(const DmvSoldiersApp());
+
+  // Restore the saved theme without delaying the first screen.
+  themeController.load();
 }

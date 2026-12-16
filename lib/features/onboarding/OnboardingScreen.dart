@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../app/router.dart';
@@ -56,12 +57,15 @@ class PhotoOnboardingScreen extends StatefulWidget {
   const PhotoOnboardingScreen({super.key});
 
   @override
-  State<PhotoOnboardingScreen> createState() => _PhotoOnboardingScreenState();
+  State<PhotoOnboardingScreen> createState() =>
+      _PhotoOnboardingScreenState();
 }
 
 class _PhotoOnboardingScreenState extends State<PhotoOnboardingScreen> {
   final _controller = PageController();
+
   int _index = 0;
+  bool _finishing = false;
 
   @override
   void dispose() {
@@ -69,14 +73,35 @@ class _PhotoOnboardingScreenState extends State<PhotoOnboardingScreen> {
     super.dispose();
   }
 
+  /// Saves that onboarding has been completed or skipped.
+  Future<void> _finishOnboarding() async {
+    if (_finishing) return;
+
+    _finishing = true;
+
+    try {
+      final prefs = await SharedPreferences.getInstance();
+
+      await prefs.setBool('has_completed_onboarding', true);
+    } catch (error) {
+      debugPrint('Could not save onboarding status: $error');
+    }
+
+    if (!mounted) return;
+
+    context.go(Routes.signIn);
+  }
+
   void _next() {
+    if (_finishing) return;
+
     if (_index < _pages.length - 1) {
       _controller.nextPage(
         duration: const Duration(milliseconds: 350),
         curve: Curves.easeOutCubic,
       );
     } else {
-      context.go(Routes.signIn);
+      _finishOnboarding();
     }
   }
 
@@ -95,9 +120,12 @@ class _PhotoOnboardingScreenState extends State<PhotoOnboardingScreen> {
             PageView.builder(
               controller: _controller,
               itemCount: _pages.length,
-              onPageChanged: (i) => setState(() => _index = i),
+              onPageChanged: (i) {
+                setState(() => _index = i);
+              },
               itemBuilder: (context, i) {
                 final page = _pages[i];
+
                 return page.video != null
                     ? _VideoBackground(page.video!)
                     : _PhotoBackground(page.image!);
@@ -112,12 +140,16 @@ class _PhotoOnboardingScreenState extends State<PhotoOnboardingScreen> {
                     Align(
                       alignment: Alignment.centerRight,
                       child: TextButton(
-                        onPressed: () => context.go(Routes.signIn),
+                        onPressed: _finishOnboarding,
                         style: TextButton.styleFrom(
                           foregroundColor: Colors.white,
-                          backgroundColor: Colors.white.withValues(alpha: 0.15),
+                          backgroundColor: Colors.white.withValues(
+                            alpha: 0.15,
+                          ),
                           shape: const StadiumBorder(),
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                          ),
                         ),
                         child: const Text('SKIP'),
                       ),
@@ -162,7 +194,11 @@ class _PhotoOnboardingScreenState extends State<PhotoOnboardingScreen> {
                         style: FilledButton.styleFrom(
                           textStyle: text.headlineSmall,
                         ),
-                        child: const ArrowLabel('NEXT'),
+                        child: ArrowLabel(
+                          _index == _pages.length - 1
+                              ? 'GET STARTED'
+                              : 'NEXT',
+                        ),
                       ),
                     ),
                   ],
@@ -205,9 +241,9 @@ class _VideoBackground extends StatefulWidget {
 }
 
 class _VideoBackgroundState extends State<_VideoBackground> {
-  late final VideoPlayerController _player = VideoPlayerController.asset(
-    widget.video,
-  );
+  late final VideoPlayerController _player =
+  VideoPlayerController.asset(widget.video);
+
   bool _ready = false;
 
   @override
@@ -222,9 +258,13 @@ class _VideoBackgroundState extends State<_VideoBackground> {
       await _player.setVolume(0);
       await _player.setLooping(true);
       await _player.play();
-      if (mounted) setState(() => _ready = true);
-    } catch (_) {
-      // If the video can't play (e.g. in tests), the dark backdrop stays.
+
+      if (mounted) {
+        setState(() => _ready = true);
+      }
+    } catch (error) {
+      debugPrint('Onboarding video could not start: $error');
+      // If the video can't play, the dark backdrop stays.
     }
   }
 
@@ -285,7 +325,10 @@ class _BottomShade extends StatelessWidget {
 }
 
 class _Caption extends StatelessWidget {
-  const _Caption({super.key, required this.page});
+  const _Caption({
+    super.key,
+    required this.page,
+  });
 
   final _PhotoPage page;
 
@@ -298,7 +341,9 @@ class _Caption extends StatelessWidget {
       children: [
         Text(
           page.headline,
-          style: text.displayLarge?.copyWith(color: Colors.white),
+          style: text.displayLarge?.copyWith(
+            color: Colors.white,
+          ),
         ),
         Text(
           page.highlight,

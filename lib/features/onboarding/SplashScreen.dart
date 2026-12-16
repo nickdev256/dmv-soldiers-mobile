@@ -3,6 +3,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../app/router.dart';
 import '../../app/theme/app_colors.dart';
@@ -15,12 +17,14 @@ import '../../app/theme/app_colors.dart';
 /// 3. A light shine sweeps across the logo.
 /// 4. "SOLDIER NATION" rises in under it, with a short orange bar filling.
 ///
-/// Then the app moves on to the photo onboarding by itself. Tapping anywhere
-/// skips the wait. With "reduce motion" switched on, the final frame shows at once.
+/// The destination is selected automatically:
+/// - Authenticated users go directly to Home.
+/// - Returning signed-out users go to Sign In.
+/// - First-time users go to photo onboarding.
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
 
-  /// How long the splash stays on screen before the onboarding opens.
+  /// How long the splash stays on screen before navigating.
   static const duration = Duration(milliseconds: 5200);
 
   @override
@@ -34,40 +38,51 @@ class _SplashScreenState extends State<SplashScreen>
     duration: const Duration(milliseconds: 4200),
   );
 
-  late final Animation<double> _rings = _part(0.0, 0.45, Curves.easeOutCubic);
-  late final Animation<double> _logoIn = _part(0.06, 0.24, Curves.easeOut);
-  late final Animation<double> _logoSpring = _part(
-    0.06,
-    0.58,
-    Curves.elasticOut,
-  );
-  late final Animation<double> _shine = _part(0.52, 0.78, Curves.easeInOut);
-  late final Animation<double> _tagline = _part(
-    0.58,
-    0.82,
-    Curves.easeOutCubic,
-  );
-  late final Animation<double> _bar = _part(0.66, 1.0, Curves.easeInOutCubic);
+  late final Animation<double> _rings =
+  _part(0.0, 0.45, Curves.easeOutCubic);
 
-  Animation<double> _part(double begin, double end, Curve curve) =>
-      CurvedAnimation(
-        parent: _controller,
-        curve: Interval(begin, end, curve: curve),
-      );
+  late final Animation<double> _logoIn =
+  _part(0.06, 0.24, Curves.easeOut);
 
-  late final Timer _timer = Timer(SplashScreen.duration, _goNext);
+  late final Animation<double> _logoSpring =
+  _part(0.06, 0.58, Curves.elasticOut);
+
+  late final Animation<double> _shine =
+  _part(0.52, 0.78, Curves.easeInOut);
+
+  late final Animation<double> _tagline =
+  _part(0.58, 0.82, Curves.easeOutCubic);
+
+  late final Animation<double> _bar =
+  _part(0.66, 1.0, Curves.easeInOutCubic);
+
+  Animation<double> _part(
+      double begin,
+      double end,
+      Curve curve,
+      ) {
+    return CurvedAnimation(
+      parent: _controller,
+      curve: Interval(begin, end, curve: curve),
+    );
+  }
+
+  late final Timer _timer;
 
   bool _left = false;
 
   @override
   void initState() {
     super.initState();
-    _timer; // start the countdown
+
+    // Start the splash countdown.
+    _timer = Timer(SplashScreen.duration, _goNext);
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+
     if (MediaQuery.disableAnimationsOf(context)) {
       _controller.value = 1;
     } else if (!_controller.isAnimating && _controller.value == 0) {
@@ -75,10 +90,47 @@ class _SplashScreenState extends State<SplashScreen>
     }
   }
 
+  /// Selects the correct screen based on the user's saved session
+  /// and onboarding completion status.
+  Future<void> _openDestination() async {
+    String destination;
+
+    try {
+      // A valid Supabase session takes priority.
+      final session = Supabase.instance.client.auth.currentSession;
+
+      if (session != null) {
+        destination = Routes.home;
+      } else {
+        final prefs = await SharedPreferences.getInstance();
+
+        final hasCompletedOnboarding =
+            prefs.getBool('has_completed_onboarding') ?? false;
+
+        destination = hasCompletedOnboarding
+            ? Routes.signIn
+            : Routes.onboarding;
+      }
+    } catch (error) {
+      debugPrint('Could not determine startup destination: $error');
+
+      // Safe fallback if local preferences cannot be read.
+      destination = Routes.onboarding;
+    }
+
+    if (!mounted) return;
+
+    context.go(destination);
+  }
+
+  /// Called automatically after the splash or when the user taps it.
   void _goNext() {
     if (_left || !mounted) return;
+
     _left = true;
-    context.go(Routes.onboarding);
+    _timer.cancel();
+
+    _openDestination();
   }
 
   @override
@@ -105,7 +157,10 @@ class _SplashScreenState extends State<SplashScreen>
             Positioned.fill(
               child: RepaintBoundary(
                 child: CustomPaint(
-                  painter: _RipplePainter(progress: _rings, base: logoWidth),
+                  painter: _RipplePainter(
+                    progress: _rings,
+                    base: logoWidth,
+                  ),
                 ),
               ),
             ),
@@ -120,7 +175,10 @@ class _SplashScreenState extends State<SplashScreen>
                     shine: _shine,
                   ),
                   const SizedBox(height: 20),
-                  _Tagline(reveal: _tagline, bar: _bar),
+                  _Tagline(
+                    reveal: _tagline,
+                    bar: _bar,
+                  ),
                 ],
               ),
             ),
@@ -131,8 +189,8 @@ class _SplashScreenState extends State<SplashScreen>
   }
 }
 
-/// The logo: fades in, springs from small and tilted to full size, then gets
-/// a diagonal shine passing over it.
+/// The logo: fades in, springs from small and tilted to full size,
+/// then gets a diagonal shine passing over it.
 class _AnimatedLogo extends StatelessWidget {
   const _AnimatedLogo({
     required this.width,
@@ -155,19 +213,27 @@ class _AnimatedLogo extends StatelessWidget {
     );
 
     return AnimatedBuilder(
-      animation: Listenable.merge([fade, spring, shine]),
+      animation: Listenable.merge([
+        fade,
+        spring,
+        shine,
+      ]),
       child: logo,
       builder: (context, child) {
         final s = spring.value;
         final scale = 0.25 + 0.75 * s;
         final tilt = (1 - s) * -0.18;
+
         return Opacity(
           opacity: fade.value,
           child: Transform.rotate(
             angle: tilt,
             child: Transform.scale(
               scale: scale,
-              child: _Shine(progress: shine.value, child: child!),
+              child: _Shine(
+                progress: shine.value,
+                child: child!,
+              ),
             ),
           ),
         );
@@ -176,17 +242,24 @@ class _AnimatedLogo extends StatelessWidget {
   }
 }
 
-/// Paints a soft white band across [child], only where the child is drawn.
+/// Paints a soft white band across the child, only where the child is drawn.
 class _Shine extends StatelessWidget {
-  const _Shine({required this.progress, required this.child});
+  const _Shine({
+    required this.progress,
+    required this.child,
+  });
 
   final double progress;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    if (progress <= 0 || progress >= 1) return child;
+    if (progress <= 0 || progress >= 1) {
+      return child;
+    }
+
     final center = -0.4 + 1.8 * progress;
+
     return ShaderMask(
       blendMode: BlendMode.srcATop,
       shaderCallback: (bounds) => LinearGradient(
@@ -208,9 +281,13 @@ class _Shine extends StatelessWidget {
   }
 }
 
-/// "SOLDIER NATION" rising in, letters drawing together, over a filling bar.
+/// "SOLDIER NATION" rising in, letters drawing together,
+/// over a filling bar.
 class _Tagline extends StatelessWidget {
-  const _Tagline({required this.reveal, required this.bar});
+  const _Tagline({
+    required this.reveal,
+    required this.bar,
+  });
 
   final Animation<double> reveal;
   final Animation<double> bar;
@@ -218,10 +295,15 @@ class _Tagline extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final base = Theme.of(context).textTheme.displayLarge;
+
     return AnimatedBuilder(
-      animation: Listenable.merge([reveal, bar]),
+      animation: Listenable.merge([
+        reveal,
+        bar,
+      ]),
       builder: (context, _) {
         final t = reveal.value;
+
         return Opacity(
           opacity: t,
           child: Transform.translate(
@@ -266,11 +348,13 @@ class _Tagline extends StatelessWidget {
   }
 }
 
-/// Three rings, alternating brand orange and capital blue, that grow out of
-/// the centre one after another and fade as they go.
+/// Three rings, alternating brand orange and capital blue,
+/// that grow out of the centre one after another and fade as they go.
 class _RipplePainter extends CustomPainter {
-  _RipplePainter({required this.progress, required this.base})
-    : super(repaint: progress);
+  _RipplePainter({
+    required this.progress,
+    required this.base,
+  }) : super(repaint: progress);
 
   final Animation<double> progress;
   final double base;
@@ -284,22 +368,34 @@ class _RipplePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final p = progress.value;
+
     if (p <= 0 || p >= 1) return;
+
     final center = size.center(Offset.zero);
     final maxRadius = math.max(size.width, size.height) * 0.75;
 
     for (var i = 0; i < _colors.length; i++) {
-      final local = ((p - i * 0.12) / (1 - i * 0.12)).clamp(0.0, 1.0);
+      final local = ((p - i * 0.12) / (1 - i * 0.12))
+          .clamp(0.0, 1.0);
+
       if (local <= 0) continue;
-      final radius = base * 0.2 + (maxRadius - base * 0.2) * local;
+
+      final radius =
+          base * 0.2 + (maxRadius - base * 0.2) * local;
+
       final paint = Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 10 * (1 - local) + 1
-        ..color = _colors[i].withValues(alpha: 0.55 * (1 - local));
+        ..color = _colors[i].withValues(
+          alpha: 0.55 * (1 - local),
+        );
+
       canvas.drawCircle(center, radius, paint);
     }
   }
 
   @override
-  bool shouldRepaint(_RipplePainter old) => old.base != base;
+  bool shouldRepaint(_RipplePainter old) {
+    return old.base != base;
+  }
 }
