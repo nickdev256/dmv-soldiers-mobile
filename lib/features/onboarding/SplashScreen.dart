@@ -3,11 +3,11 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../app/router.dart';
 import '../../app/theme/app_colors.dart';
+import 'onboarding_status.dart';
 
 /// Screen 01 – Brand splash: the DMV Soldiers logo, animated.
 ///
@@ -91,31 +91,21 @@ class _SplashScreenState extends State<SplashScreen>
   }
 
   /// Selects the correct screen based on the user's saved session
-  /// and onboarding completion status.
+  /// and whether onboarding has already been shown on this device.
   Future<void> _openDestination() async {
     String destination;
 
-    try {
-      // A valid Supabase session takes priority.
-      final session = Supabase.instance.client.auth.currentSession;
+    // A valid Supabase session takes priority.
+    final session = Supabase.instance.client.auth.currentSession;
 
-      if (session != null) {
-        destination = Routes.home;
-      } else {
-        final prefs = await SharedPreferences.getInstance();
-
-        final hasCompletedOnboarding =
-            prefs.getBool('has_completed_onboarding') ?? false;
-
-        destination = hasCompletedOnboarding
-            ? Routes.signIn
-            : Routes.onboarding;
-      }
-    } catch (error) {
-      debugPrint('Could not determine startup destination: $error');
-
-      // Safe fallback if local preferences cannot be read.
-      destination = Routes.onboarding;
+    if (session != null) {
+      // A signed-in fan never needs the onboarding again, even after
+      // signing out later.
+      await OnboardingStatus.markSeen();
+      destination = Routes.home;
+    } else {
+      destination =
+          OnboardingStatus.seen ? Routes.signIn : Routes.onboarding;
     }
 
     if (!mounted) return;

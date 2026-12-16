@@ -9,6 +9,7 @@ abstract final class TeamPhotos {
   static const huddleDark = 'assets/images/team_huddle_dark.jpg';
   static const coachHuddle = 'assets/images/onboarding_2.jpg';
   static const fans = 'assets/images/fans_stands.jpg';
+  static const teamPartners = 'assets/images/team_partners.jpg';
   static const gameBall = 'assets/images/game_ball.jpg';
   static const ballOnCourt = 'assets/images/ball_court.jpg';
   static const ballInHands = 'assets/images/ball_hands.jpg';

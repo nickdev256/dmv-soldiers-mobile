@@ -50,7 +50,7 @@ class _LoginScreenState extends State<LoginScreen>
   // Basketball entrance animation.
   late final AnimationController _dropController = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1100),
+    duration: const Duration(milliseconds: 3500),
   );
 
   late final Animation<double> _drop = CurvedAnimation(
@@ -388,7 +388,7 @@ class _LoginScreenState extends State<LoginScreen>
         final value = _drop.value;
 
         return Opacity(
-          opacity: math.min(1.0, value * 4),
+          opacity: math.min(1.0, value * 2.5),
           child: Transform.translate(
             offset: Offset(0, -size * 1.6 * (1 - value)),
             child: child,
@@ -560,7 +560,7 @@ class _LoginScreenState extends State<LoginScreen>
                   AutofillHints.telephoneNumber,
                 ],
                 decoration: _fieldDecoration(
-                  hint: 'Email or ${UsPhone.example}',
+                  hint: 'Email or +1 ${UsPhone.example}',
                   icon: Icons.person_outline,
                 ),
                 validator: _validateIdentifier,

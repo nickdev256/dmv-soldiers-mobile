@@ -6,6 +6,7 @@ import 'main_shell.dart';
 // Onboarding
 import '../features/onboarding/OnboardingScreen.dart';
 import '../features/onboarding/SplashScreen.dart';
+import '../features/onboarding/onboarding_status.dart';
 
 // Authentication
 import '../features/auth/screens/login_screen.dart';
@@ -73,6 +74,13 @@ abstract final class Routes {
 
 final GoRouter appRouter = GoRouter(
   initialLocation: Routes.splash,
+
+  // The onboarding shows only once per device: any later attempt to open
+  // it (a link, a stray button) goes to Sign in instead.
+  redirect: (context, state) =>
+      state.matchedLocation == Routes.onboarding && OnboardingStatus.seen
+          ? Routes.signIn
+          : null,
 
   routes: [
     // ONBOARDING

@@ -9,6 +9,7 @@ import 'package:dmv_soldiers/app/app.dart';
 import 'package:dmv_soldiers/app/router.dart';
 import 'package:dmv_soldiers/app/theme/app_colors.dart';
 import 'package:dmv_soldiers/app/theme/theme_controller.dart';
+import 'package:dmv_soldiers/features/onboarding/onboarding_status.dart';
 import 'package:dmv_soldiers/features/auth/screens/login_screen.dart';
 import 'package:dmv_soldiers/features/games/screens/games_screen.dart';
 import 'package:dmv_soldiers/features/roster/screens/roster_screen.dart';
@@ -20,6 +21,7 @@ void main() {
     // Every test starts as a fresh install: no saved settings, so the
     // splash sends a signed-out first-timer to onboarding.
     SharedPreferences.setMockInitialValues({});
+    OnboardingStatus.resetForTest();
     TestWidgetsFlutterBinding
         .instance
         .platformDispatcher
@@ -108,6 +110,38 @@ void main() {
       await tapText(tester, 'NEXT');
       expect(tester.takeException(), isNull);
     }
+  });
+
+  testWidgets('onboarding is shown only once on a device', (tester) async {
+    await startApp(tester);
+    await passSplash(tester);
+    expect(find.text('LACE UP.'), findsOneWidget);
+
+    // Saved on the device straight away, before finishing.
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getBool('has_completed_onboarding'), isTrue);
+
+    // Close the app halfway and open it again: straight to sign in.
+    await tester.pumpWidget(const SizedBox());
+    await OnboardingStatus.load();
+    await startApp(tester);
+    await passSplash(tester);
+    expect(find.text('LACE UP.'), findsNothing);
+    expect(find.byType(LoginScreen), findsOneWidget);
+  });
+
+  testWidgets('a link to onboarding goes to sign in once seen', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({'has_completed_onboarding': true});
+    await OnboardingStatus.load();
+    await startApp(tester);
+    appRouter.go(Routes.onboarding);
+    await tester.pumpAndSettle();
+    expect(find.text('LACE UP.'), findsNothing);
+    expect(find.byType(LoginScreen), findsOneWidget);
+    await tester.pump(SplashScreen.duration);
+    await tester.pumpAndSettle();
   });
 
   testWidgets('tapping the splash skips the wait', (tester) async {

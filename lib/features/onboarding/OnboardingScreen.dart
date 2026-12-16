@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../app/router.dart';
+import 'onboarding_status.dart';
 import '../../app/theme/app_colors.dart';
 import '../../shared/widgets/arrow_label.dart';
 
@@ -73,22 +73,18 @@ class _PhotoOnboardingScreenState extends State<PhotoOnboardingScreen> {
     super.dispose();
   }
 
-  /// Saves that onboarding has been completed or skipped.
-  Future<void> _finishOnboarding() async {
+  @override
+  void initState() {
+    super.initState();
+    // Counts as seen as soon as it opens, so it never shows again on this
+    // device, even if the app is closed halfway through.
+    OnboardingStatus.markSeen();
+  }
+
+  /// Leaves the onboarding for Sign in (after the last slide or SKIP).
+  void _finishOnboarding() {
     if (_finishing) return;
-
     _finishing = true;
-
-    try {
-      final prefs = await SharedPreferences.getInstance();
-
-      await prefs.setBool('has_completed_onboarding', true);
-    } catch (error) {
-      debugPrint('Could not save onboarding status: $error');
-    }
-
-    if (!mounted) return;
-
     context.go(Routes.signIn);
   }
 

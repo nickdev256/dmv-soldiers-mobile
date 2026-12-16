@@ -127,14 +127,14 @@ class _HeroSlideshow extends StatefulWidget {
 
   static const photos = [
     _HeroPhoto(
-      'assets/images/team_huddle_dark.jpg',
-      Alignment(0, -0.2),
-      'DMV Soldiers players in a team huddle',
-    ),
-    _HeroPhoto(
       'assets/images/onboarding_2.jpg',
       Alignment(-0.1, -0.3),
       'DMV Soldiers players listening to the coach',
+    ),
+    _HeroPhoto(
+      'assets/images/action_layup.jpg',
+      Alignment(0.05, -0.75),
+      'A DMV Soldiers player going up for a lay-up',
     ),
   ];
 

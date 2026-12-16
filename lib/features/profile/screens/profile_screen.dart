@@ -10,6 +10,8 @@ import '../../../app/theme/app_colors.dart';
 import '../../../shared/widgets/skeleton.dart';
 import '../../../shared/utils/us_phone.dart';
 import '../../../app/theme/theme_controller.dart';
+import '../../../shared/widgets/app_version_text.dart';
+import '../../../shared/widgets/photo_header.dart';
 import '../../../shared/widgets/settings_list.dart';
 
 const String _defaultName = 'DMV Soldiers Fan';
@@ -477,7 +479,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         icon: Icons.person_outline_rounded,
                         title: 'Name',
                         value: fullName,
-                        onTap: _isSavingProfile ? null : _editProfile,
+                        // Display only: "Edit profile" is the one way to
+                        // change these details.
                         loading: _isSavingProfile,
                       ),
                       SettingsRow(
@@ -488,8 +491,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       SettingsRow(
                         icon: Icons.phone_outlined,
                         title: 'Phone',
-                        value: phone.isEmpty ? 'Add' : UsPhone.display(phone),
-                        onTap: _isSavingProfile ? null : _editProfile,
+                        value: phone.isEmpty
+                            ? 'Not added'
+                            : UsPhone.display(phone),
                       ),
                     ],
                   ),
@@ -569,6 +573,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     textAlign: TextAlign.center,
                     style: theme.textTheme.bodySmall,
                   ),
+                  AppVersionText(style: theme.textTheme.bodySmall),
                 ],
               ),
             ),
@@ -813,10 +818,15 @@ class _ProfileHeaderCard extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(20),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF1C3850), Color(0xFF0B1622)],
+        color: const Color(0xFF7A2A10),
+        // Basketball leather, darkened so the white name and email read.
+        image: DecorationImage(
+          image: const AssetImage(TeamPhotos.ballTexture),
+          fit: BoxFit.cover,
+          colorFilter: ColorFilter.mode(
+            Colors.black.withValues(alpha: 0.4),
+            BlendMode.srcATop,
+          ),
         ),
       ),
       child: Column(

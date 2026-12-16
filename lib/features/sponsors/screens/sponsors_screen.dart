@@ -46,8 +46,9 @@ class SponsorsScreen extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   PhotoCard(
-                    image: TeamPhotos.fans,
-                    alignment: const Alignment(0, -0.3),
+                    image: TeamPhotos.teamPartners,
+                    // Team, coaches and partners: keep their faces in view.
+                    alignment: const Alignment(0, 0.4),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
