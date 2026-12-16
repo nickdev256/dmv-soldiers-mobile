@@ -17,6 +17,9 @@ void main() {
   // Hold the Home photo slideshow still (as with the phone's "reduce
   // motion" setting) so pumpAndSettle can finish.
   setUp(() {
+    // Every test starts as a fresh install: no saved settings, so the
+    // splash sends a signed-out first-timer to onboarding.
+    SharedPreferences.setMockInitialValues({});
     TestWidgetsFlutterBinding
         .instance
         .platformDispatcher
@@ -86,7 +89,7 @@ void main() {
     expect(find.text('FEEL THE'), findsOneWidget);
     await tapText(tester, 'NEXT');
     expect(find.text('DMV SOLDIERS.'), findsOneWidget);
-    await tapText(tester, 'NEXT');
+    await tapText(tester, 'GET STARTED');
     expect(find.byType(LoginScreen), findsOneWidget);
   });
 
