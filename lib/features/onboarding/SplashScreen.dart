@@ -1,30 +1,18 @@
+
 import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../app/router.dart';
 import '../../app/theme/app_colors.dart';
 import 'onboarding_status.dart';
 
 /// Screen 01 – Brand splash: the DMV Soldiers logo, animated.
-///
-/// What plays, in order:
-/// 1. Orange and blue rings ripple out from the centre.
-/// 2. The logo springs in (grows with a bounce and settles its tilt).
-/// 3. A light shine sweeps across the logo.
-/// 4. "SOLDIER NATION" rises in under it, with a short orange bar filling.
-///
-/// The destination is selected automatically:
-/// - Authenticated users go directly to Home.
-/// - Returning signed-out users go to Sign In.
-/// - First-time users go to photo onboarding.
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
 
-  /// How long the splash stays on screen before navigating.
   static const duration = Duration(milliseconds: 5200);
 
   @override
@@ -75,7 +63,6 @@ class _SplashScreenState extends State<SplashScreen>
   void initState() {
     super.initState();
 
-    // Start the splash countdown.
     _timer = Timer(SplashScreen.duration, _goNext);
   }
 
@@ -90,30 +77,19 @@ class _SplashScreenState extends State<SplashScreen>
     }
   }
 
-  /// Selects the correct screen based on the user's saved session
-  /// and whether onboarding has already been shown on this device.
+  /// First launch: Splash -> Onboarding.
+  /// Returning launch: Splash -> Home.
+  ///
+  /// Authentication is not required to access Home.
   Future<void> _openDestination() async {
-    String destination;
-
-    // A valid Supabase session takes priority.
-    final session = Supabase.instance.client.auth.currentSession;
-
-    if (session != null) {
-      // A signed-in fan never needs the onboarding again, even after
-      // signing out later.
-      await OnboardingStatus.markSeen();
-      destination = Routes.home;
-    } else {
-      destination =
-          OnboardingStatus.seen ? Routes.signIn : Routes.onboarding;
-    }
+    final destination =
+    OnboardingStatus.seen ? Routes.home : Routes.onboarding;
 
     if (!mounted) return;
 
     context.go(destination);
   }
 
-  /// Called automatically after the splash or when the user taps it.
   void _goNext() {
     if (_left || !mounted) return;
 
@@ -179,8 +155,6 @@ class _SplashScreenState extends State<SplashScreen>
   }
 }
 
-/// The logo: fades in, springs from small and tilted to full size,
-/// then gets a diagonal shine passing over it.
 class _AnimatedLogo extends StatelessWidget {
   const _AnimatedLogo({
     required this.width,
@@ -232,7 +206,6 @@ class _AnimatedLogo extends StatelessWidget {
   }
 }
 
-/// Paints a soft white band across the child, only where the child is drawn.
 class _Shine extends StatelessWidget {
   const _Shine({
     required this.progress,
@@ -271,8 +244,6 @@ class _Shine extends StatelessWidget {
   }
 }
 
-/// "SOLDIER NATION" rising in, letters drawing together,
-/// over a filling bar.
 class _Tagline extends StatelessWidget {
   const _Tagline({
     required this.reveal,
@@ -338,8 +309,6 @@ class _Tagline extends StatelessWidget {
   }
 }
 
-/// Three rings, alternating brand orange and capital blue,
-/// that grow out of the centre one after another and fade as they go.
 class _RipplePainter extends CustomPainter {
   _RipplePainter({
     required this.progress,

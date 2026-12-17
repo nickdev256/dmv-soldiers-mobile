@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -73,19 +74,19 @@ class _PhotoOnboardingScreenState extends State<PhotoOnboardingScreen> {
     super.dispose();
   }
 
-  @override
-  void initState() {
-    super.initState();
-    // Counts as seen as soon as it opens, so it never shows again on this
-    // device, even if the app is closed halfway through.
-    OnboardingStatus.markSeen();
-  }
-
-  /// Leaves the onboarding for Sign in (after the last slide or SKIP).
-  void _finishOnboarding() {
+  /// Saves onboarding completion and sends the user to Home.
+  ///
+  /// Registration is optional. Guests can browse public sections.
+  Future<void> _finishOnboarding() async {
     if (_finishing) return;
+
     _finishing = true;
-    context.go(Routes.signIn);
+
+    await OnboardingStatus.markSeen();
+
+    if (!mounted) return;
+
+    context.go(Routes.home);
   }
 
   void _next() {
@@ -105,8 +106,6 @@ class _PhotoOnboardingScreenState extends State<PhotoOnboardingScreen> {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
 
-    // Header is always dark (court or photo), so the phone's clock and
-    // battery icons stay white in both themes.
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
@@ -260,7 +259,6 @@ class _VideoBackgroundState extends State<_VideoBackground> {
       }
     } catch (error) {
       debugPrint('Onboarding video could not start: $error');
-      // If the video can't play, the dark backdrop stays.
     }
   }
 

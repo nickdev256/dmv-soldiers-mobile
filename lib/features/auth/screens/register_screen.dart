@@ -74,6 +74,46 @@ class _RegisterScreenState extends State<RegisterScreen> {
   PasswordStrength get _passwordStrength =>
       PasswordStrength.of(_passwordController.text);
 
+  // The protected page a guest originally tried to open.
+  String? get _requestedDestination =>
+      GoRouterState.of(context).uri.queryParameters['from'];
+
+  // Only allow navigation back to known in-app protected routes.
+  // This prevents an arbitrary URL from being used as a redirect.
+  String _safeDestination(String? destination) {
+    const protectedRoutes = <String>{
+      Routes.profile,
+      Routes.accountSettings,
+      Routes.notifications,
+      Routes.sponsors,
+      Routes.askCoach,
+    };
+
+    if (destination == null || destination.isEmpty) {
+      return Routes.home;
+    }
+
+    final uri = Uri.tryParse(destination);
+    if (uri == null ||
+        uri.hasScheme ||
+        uri.hasAuthority ||
+        !protectedRoutes.contains(uri.path)) {
+      return Routes.home;
+    }
+
+    return uri.toString();
+  }
+
+  void _goToSignIn() {
+    final from = _requestedDestination;
+    context.go(
+      Uri(
+        path: Routes.signIn,
+        queryParameters: from == null ? null : {'from': from},
+      ).toString(),
+    );
+  }
+
   @override
   void dispose() {
     _termsTap.dispose();
@@ -98,7 +138,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   String _normalizePhone(String value) =>
       IntlPhone.toE164(_country.phoneCode, value) ??
-      '+${_country.phoneCode}${value.replaceAll(RegExp(r'\D'), '')}';
+          '+${_country.phoneCode}${value.replaceAll(RegExp(r'\D'), '')}';
 
   bool _isValidPhone(String value) =>
       IntlPhone.isValid(_country.phoneCode, value);
@@ -136,7 +176,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     return Semantics(
       button: true,
       label:
-          'Country code, ${_country.name}, plus ${_country.phoneCode}. '
+      'Country code, ${_country.name}, plus ${_country.phoneCode}. '
           'Tap to change.',
       excludeSemantics: true,
       child: InkWell(
@@ -221,17 +261,22 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
       // Email confirmation is enabled.
       if (response.session == null) {
+        final from = _requestedDestination;
         context.go(
           Uri(
             path: Routes.verifyOtp,
-            queryParameters: {'email': email, 'purpose': 'register'},
+            queryParameters: {
+              'email': email,
+              'purpose': 'register',
+              if (from != null && from.isNotEmpty) 'from': from,
+            },
           ).toString(),
         );
         return;
       }
 
-      // Email confirmation is disabled.
-      context.go(Routes.home);
+      // Email confirmation is disabled: the new account already has a session.
+      context.go(_safeDestination(_requestedDestination));
     } on AuthException catch (e) {
       if (!mounted) return;
 
@@ -488,7 +533,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   IconButton(
                     tooltip: 'Back to sign in',
                     onPressed: () {
-                      context.go(Routes.signIn);
+                      _goToSignIn();
                     },
                     icon: const Icon(
                       Icons.arrow_back_rounded,
@@ -573,7 +618,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     child: IconButton(
                       tooltip: 'Back to sign in',
                       onPressed: () {
-                        context.go(Routes.signIn);
+                        _goToSignIn();
                       },
                       icon: const Icon(
                         Icons.arrow_back_rounded,
@@ -629,10 +674,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
   // --------------------------------------------------
 
   Widget _buildSheet(
-    ThemeData theme, {
-    required bool wide,
-    required bool keyboardOpen,
-  }) {
+      ThemeData theme, {
+        required bool wide,
+        required bool keyboardOpen,
+      }) {
     final radius = wide
         ? const BorderRadius.horizontal(left: Radius.circular(32))
         : const BorderRadius.vertical(top: Radius.circular(32));
@@ -964,10 +1009,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
             onChanged: _isLoading
                 ? null
                 : (value) {
-                    setState(() {
-                      _acceptedTerms = value ?? false;
-                    });
-                  },
+              setState(() {
+                _acceptedTerms = value ?? false;
+              });
+            },
             controlAffinity: ListTileControlAffinity.leading,
             contentPadding: EdgeInsets.zero,
             dense: true,
@@ -1023,28 +1068,28 @@ class _RegisterScreenState extends State<RegisterScreen> {
               ),
               child: _isLoading
                   ? SizedBox(
-                      height: 22,
-                      width: 22,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: AppColors.onPrimary,
-                      ),
-                    )
+                height: 22,
+                width: 22,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: AppColors.onPrimary,
+                ),
+              )
                   : const Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(Icons.sports_basketball, size: 22),
-                        SizedBox(width: 10),
-                        Text(
-                          'Create account',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: 0.5,
-                          ),
-                        ),
-                      ],
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.sports_basketball, size: 22),
+                  SizedBox(width: 10),
+                  Text(
+                    'Create account',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 0.5,
                     ),
+                  ),
+                ],
+              ),
             ),
           ),
 
@@ -1066,8 +1111,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 onPressed: _isLoading
                     ? null
                     : () {
-                        context.go(Routes.signIn);
-                      },
+                  _goToSignIn();
+                },
                 style: TextButton.styleFrom(
                   visualDensity: VisualDensity.compact,
                 ),

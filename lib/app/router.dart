@@ -1,5 +1,9 @@
+
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'main_shell.dart';
 
@@ -46,44 +50,175 @@ abstract final class Routes {
   static const String verifyOtp = '/verify-otp';
   static const String resetPassword = '/reset-password';
 
-  // Main application
+  // Public main application
   static const String home = '/home';
+  static const String games = '/games';
   static const String news = '/news';
-  static const String notifications = '/notifications';
-
-  // Team
   static const String roster = '/roster';
 
-  // Games
-  static const String games = '/games';
-
-  // Sponsors
-  static const String sponsors = '/sponsors';
-
-  // Ask the Coach
-  static const String askCoach = '/ask-coach';
-
-  // Profile
+  // Protected features
   static const String profile = '/profile';
   static const String accountSettings = '/account-settings';
+  static const String notifications = '/notifications';
+  static const String sponsors = '/sponsors';
+  static const String askCoach = '/ask-coach';
 
   // Legal
   static const String privacy = '/privacy';
   static const String terms = '/terms';
 }
 
+// --------------------------------------------------
+// PUBLIC ROUTES
+// --------------------------------------------------
+
+/// Pages available to visitors without an account.
+const Set<String> _publicRoutes = {
+  Routes.home,
+  Routes.games,
+  Routes.news,
+  Routes.roster,
+};
+
+/// Authentication and legal pages accessible without an account.
+const Set<String> _publicUtilityRoutes = {
+  Routes.splash,
+  Routes.onboarding,
+  Routes.signIn,
+  Routes.register,
+  Routes.forgotPassword,
+  Routes.verifyOtp,
+  Routes.resetPassword,
+  Routes.privacy,
+  Routes.terms,
+};
+
+// --------------------------------------------------
+// PROTECTED ROUTES
+// --------------------------------------------------
+
+/// Pages that require a signed-in Supabase user.
+const Set<String> _protectedRoutes = {
+  Routes.profile,
+  Routes.accountSettings,
+  Routes.notifications,
+  Routes.sponsors,
+  Routes.askCoach,
+};
+
+/// Returns a safe protected destination.
+///
+/// Only known protected routes are accepted. External URLs,
+/// public pages and unknown paths are rejected.
+///
+/// If no valid destination is supplied, the user goes to Home.
+String safeProtectedDestination(String? destination) {
+  if (destination == null || destination.isEmpty) {
+    return Routes.home;
+  }
+
+  final uri = Uri.tryParse(destination);
+
+  if (uri == null ||
+      uri.hasScheme ||
+      uri.hasAuthority ||
+      !_protectedRoutes.contains(uri.path)) {
+    return Routes.home;
+  }
+
+  return uri.toString();
+}
+
+// --------------------------------------------------
+// AUTHENTICATION REFRESH
+// --------------------------------------------------
+
+/// Keeps GoRouter informed when Supabase authentication changes.
+class _AuthRefreshNotifier extends ChangeNotifier {
+  _AuthRefreshNotifier() {
+    _subscription =
+        Supabase.instance.client.auth.onAuthStateChange.listen(
+              (_) => notifyListeners(),
+        );
+  }
+
+  late final StreamSubscription<AuthState> _subscription;
+
+  @override
+  void dispose() {
+    _subscription.cancel();
+    super.dispose();
+  }
+}
+
+final _authRefreshNotifier = _AuthRefreshNotifier();
+
+// --------------------------------------------------
+// ROUTER
+// --------------------------------------------------
+
 final GoRouter appRouter = GoRouter(
   initialLocation: Routes.splash,
+  refreshListenable: _authRefreshNotifier,
 
-  // The onboarding shows only once per device: any later attempt to open
-  // it (a link, a stray button) goes to Sign in instead.
-  redirect: (context, state) =>
-      state.matchedLocation == Routes.onboarding && OnboardingStatus.seen
-          ? Routes.signIn
-          : null,
+  // ------------------------------------------------
+  // ROUTE GUARD
+  // ------------------------------------------------
+
+  redirect: (context, state) {
+    final location = state.matchedLocation;
+
+    final isAuthenticated =
+        Supabase.instance.client.auth.currentSession != null;
+
+    // A visitor should only see onboarding once per device.
+    if (location == Routes.onboarding && OnboardingStatus.seen) {
+      return Routes.home;
+    }
+
+    // If an authenticated user opens Sign In or Register,
+    // send them to their requested protected page or Home.
+    if (isAuthenticated &&
+        (location == Routes.signIn ||
+            location == Routes.register)) {
+      final requestedDestination = safeProtectedDestination(
+        state.uri.queryParameters['from'],
+      );
+
+      return requestedDestination;
+    }
+
+    // Public application pages are available to everyone.
+    if (_publicRoutes.contains(location)) {
+      return null;
+    }
+
+    // Authentication, onboarding and legal pages remain public.
+    if (_publicUtilityRoutes.contains(location)) {
+      return null;
+    }
+
+    // Protect account-only features.
+    if (_protectedRoutes.contains(location) && !isAuthenticated) {
+      return Uri(
+        path: Routes.signIn,
+        queryParameters: {
+          'from': state.uri.toString(),
+        },
+      ).toString();
+    }
+
+    return null;
+  },
+
+  // ------------------------------------------------
+  // APPLICATION ROUTES
+  // ------------------------------------------------
 
   routes: [
-    // ONBOARDING
+    // ----------------------------------------------
+    // ONBOARDING AND SPLASH
+    // ----------------------------------------------
 
     GoRoute(
       path: Routes.splash,
@@ -95,7 +230,10 @@ final GoRouter appRouter = GoRouter(
       builder: (context, state) => const PhotoOnboardingScreen(),
     ),
 
+    // ----------------------------------------------
     // AUTHENTICATION
+    // ----------------------------------------------
+
     GoRoute(
       path: Routes.signIn,
       builder: (context, state) => const LoginScreen(),
@@ -115,10 +253,17 @@ final GoRouter appRouter = GoRouter(
       path: Routes.verifyOtp,
       builder: (context, state) {
         final email = state.uri.queryParameters['email'] ?? '';
+
         final purpose =
             state.uri.queryParameters['purpose'] ?? 'password-reset';
 
-        return OtpVerificationScreen(email: email, purpose: purpose);
+        final from = state.uri.queryParameters['from'];
+
+        return OtpVerificationScreen(
+          email: email,
+          purpose: purpose,
+          from: from,
+        );
       },
     ),
 
@@ -131,13 +276,18 @@ final GoRouter appRouter = GoRouter(
       },
     ),
 
+    // ----------------------------------------------
     // MAIN APPLICATION
+    // ----------------------------------------------
 
-    // The five main tabs share one tab bar that stays on screen.
     StatefulShellRoute.indexedStack(
-      builder: (context, state, navigationShell) =>
-          MainShell(navigationShell: navigationShell),
+      builder: (context, state, navigationShell) {
+        return MainShell(
+          navigationShell: navigationShell,
+        );
+      },
       branches: [
+        // HOME - PUBLIC
         StatefulShellBranch(
           routes: [
             GoRoute(
@@ -146,6 +296,8 @@ final GoRouter appRouter = GoRouter(
             ),
           ],
         ),
+
+        // GAMES - PUBLIC
         StatefulShellBranch(
           routes: [
             GoRoute(
@@ -154,6 +306,8 @@ final GoRouter appRouter = GoRouter(
             ),
           ],
         ),
+
+        // NEWS - PUBLIC
         StatefulShellBranch(
           routes: [
             GoRoute(
@@ -162,6 +316,8 @@ final GoRouter appRouter = GoRouter(
             ),
           ],
         ),
+
+        // ROSTER - PUBLIC
         StatefulShellBranch(
           routes: [
             GoRoute(
@@ -170,6 +326,8 @@ final GoRouter appRouter = GoRouter(
             ),
           ],
         ),
+
+        // PROFILE - PROTECTED
         StatefulShellBranch(
           routes: [
             GoRoute(
@@ -180,30 +338,35 @@ final GoRouter appRouter = GoRouter(
         ),
       ],
     ),
+
+    // ----------------------------------------------
+    // PROTECTED FEATURES
+    // ----------------------------------------------
+
     GoRoute(
       path: Routes.notifications,
       builder: (context, state) => const NotificationsScreen(),
     ),
 
-    // SPONSORS
     GoRoute(
       path: Routes.sponsors,
       builder: (context, state) => const SponsorsScreen(),
     ),
 
-    // ASK THE COACH
     GoRoute(
       path: Routes.askCoach,
       builder: (context, state) => const AskCoachScreen(),
     ),
 
-    // PROFILE
     GoRoute(
       path: Routes.accountSettings,
       builder: (context, state) => const AccountSettingsScreen(),
     ),
 
+    // ----------------------------------------------
     // LEGAL
+    // ----------------------------------------------
+
     GoRoute(
       path: Routes.privacy,
       builder: (context, state) => const PrivacyScreen(),
@@ -216,8 +379,13 @@ final GoRouter appRouter = GoRouter(
   ],
 );
 
-/// Opens [route] the right way: the five main tabs switch tabs (keeping the
-/// tab bar), every other page opens on top with a back button.
+// --------------------------------------------------
+// NAVIGATION HELPER
+// --------------------------------------------------
+
+/// Opens a main tab or pushes a secondary page.
+///
+/// Authentication is still enforced by the router.
 void openRoute(BuildContext context, String route) {
   const tabs = {
     Routes.home,
@@ -226,6 +394,7 @@ void openRoute(BuildContext context, String route) {
     Routes.roster,
     Routes.profile,
   };
+
   if (tabs.contains(route)) {
     context.go(route);
   } else {

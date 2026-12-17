@@ -1,3 +1,4 @@
+
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -14,12 +15,12 @@ import '../../../shared/widgets/photo_header.dart';
 
 // Screen palette mapped onto the existing app design system.
 class _Court {
-  static const Color floor = Color(0xFF05080D); // dark court floor
+  static const Color floor = Color(0xFF05080D);
   static const Color floorLight = Color(0xFF16273B);
 
   static Color get orange => AppColors.primaryContainer;
   static Color get orangeDark => AppColors.primary;
-  static const Color line = Colors.white; // headline text and court lines
+  static const Color line = Colors.white;
   static Color get sheet => AppColors.surface;
   static Color get field => AppColors.surfaceContainerLowest;
   static Color get border => AppColors.outlineVariant;
@@ -57,6 +58,45 @@ class _LoginScreenState extends State<LoginScreen>
     parent: _dropController,
     curve: Curves.bounceOut,
   );
+
+  // The protected page the guest originally tried to open.
+  String? get _requestedDestination {
+    return GoRouterState.of(context).uri.queryParameters['from'];
+  }
+
+  // --------------------------------------------------
+  // Navigation
+  // --------------------------------------------------
+
+  void _goToRegister() {
+    final from = _requestedDestination;
+
+    context.go(
+      Uri(
+        path: Routes.register,
+        queryParameters: from == null || from.isEmpty
+            ? null
+            : {'from': from},
+      ).toString(),
+    );
+  }
+
+  void _goToForgotPassword() {
+    final from = _requestedDestination;
+
+    context.go(
+      Uri(
+        path: Routes.forgotPassword,
+        queryParameters: from == null || from.isEmpty
+            ? null
+            : {'from': from},
+      ).toString(),
+    );
+  }
+
+  void _goToDestination() {
+    context.go(safeProtectedDestination(_requestedDestination));
+  }
 
   @override
   void didChangeDependencies() {
@@ -154,7 +194,9 @@ class _LoginScreenState extends State<LoginScreen>
         return;
       }
 
-      context.go(Routes.home);
+      // Return the user to the protected page they originally selected.
+      // If there is no valid destination, return to Home.
+      _goToDestination();
     } on AuthException catch (e) {
       if (!mounted) return;
 
@@ -239,8 +281,8 @@ class _LoginScreenState extends State<LoginScreen>
           builder: (context, constraints) {
             final wide =
                 constraints.maxWidth >= 900 ||
-                (constraints.maxWidth > constraints.maxHeight &&
-                    constraints.maxWidth >= 600);
+                    (constraints.maxWidth > constraints.maxHeight &&
+                        constraints.maxWidth >= 600);
 
             if (wide) {
               final sheetWidth = constraints.maxWidth * 6 / 11;
@@ -322,12 +364,12 @@ class _LoginScreenState extends State<LoginScreen>
   }
 
   Widget _fitOrScroll(
-    ThemeData theme, {
-    required double sheetWidth,
-    required bool keyboardOpen,
-    required double maxHeight,
-    required double vPad,
-  }) {
+      ThemeData theme, {
+        required double sheetWidth,
+        required bool keyboardOpen,
+        required double maxHeight,
+        required double vPad,
+      }) {
     const hPad = 24.0;
 
     final formWidth = math.min(460.0, sheetWidth - hPad * 2);
@@ -403,17 +445,16 @@ class _LoginScreenState extends State<LoginScreen>
       mainAxisSize: MainAxisSize.min,
       children: [
         _badge(large ? 190 : 150),
-        // The logo already says DMV SOLDIERS, so just the tagline here.
         SizedBox(height: large ? 18 : 12),
         Text(
           'Game day starts here.',
           textAlign: TextAlign.center,
           style:
-              (large ? theme.textTheme.titleMedium : theme.textTheme.bodyLarge)
-                  ?.copyWith(
-                    color: _Court.line.withValues(alpha: 0.72),
-                    fontWeight: FontWeight.w500,
-                  ),
+          (large ? theme.textTheme.titleMedium : theme.textTheme.bodyLarge)
+              ?.copyWith(
+            color: _Court.line.withValues(alpha: 0.72),
+            fontWeight: FontWeight.w500,
+          ),
         ),
       ],
     );
@@ -424,7 +465,6 @@ class _LoginScreenState extends State<LoginScreen>
       decoration: _heroDecoration,
       child: Stack(
         children: [
-          // Game ball on the court, dimmed so the logo stands out.
           Positioned.fill(
             child: Opacity(
               opacity: 0.7,
@@ -474,7 +514,6 @@ class _LoginScreenState extends State<LoginScreen>
       decoration: _heroDecoration,
       child: Stack(
         children: [
-          // Game ball on the court, dimmed so the logo stands out.
           Positioned.fill(
             child: Opacity(
               opacity: 0.7,
@@ -613,11 +652,7 @@ class _LoginScreenState extends State<LoginScreen>
             Align(
               alignment: Alignment.centerRight,
               child: TextButton(
-                onPressed: _isLoading
-                    ? null
-                    : () {
-                        context.go(Routes.forgotPassword);
-                      },
+                onPressed: _isLoading ? null : _goToForgotPassword,
                 style: TextButton.styleFrom(
                   foregroundColor: _Court.orangeDark,
                   visualDensity: VisualDensity.compact,
@@ -651,28 +686,28 @@ class _LoginScreenState extends State<LoginScreen>
                 ),
                 child: _isLoading
                     ? SizedBox(
-                        height: 22,
-                        width: 22,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: AppColors.onPrimary,
-                        ),
-                      )
+                  height: 22,
+                  width: 22,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: AppColors.onPrimary,
+                  ),
+                )
                     : const Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.sports_basketball, size: 22),
-                          SizedBox(width: 10),
-                          Text(
-                            'Sign in',
-                            style: TextStyle(
-                              fontSize: 17,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: 0.5,
-                            ),
-                          ),
-                        ],
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.sports_basketball, size: 22),
+                    SizedBox(width: 10),
+                    Text(
+                      'Sign in',
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 0.5,
                       ),
+                    ),
+                  ],
+                ),
               ),
             ),
 
@@ -691,11 +726,7 @@ class _LoginScreenState extends State<LoginScreen>
                   ),
                 ),
                 TextButton(
-                  onPressed: _isLoading
-                      ? null
-                      : () {
-                          context.go(Routes.register);
-                        },
+                  onPressed: _isLoading ? null : _goToRegister,
                   style: TextButton.styleFrom(
                     visualDensity: VisualDensity.compact,
                   ),
