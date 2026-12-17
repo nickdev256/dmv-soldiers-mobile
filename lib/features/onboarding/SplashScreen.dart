@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../app/router.dart';
 import '../../app/theme/app_colors.dart';
@@ -82,8 +83,14 @@ class _SplashScreenState extends State<SplashScreen>
   ///
   /// Authentication is not required to access Home.
   Future<void> _openDestination() async {
+    // A signed-in fan never needs the onboarding, even after signing out
+    // later (e.g. someone who signed in before it was remembered).
+    if (Supabase.instance.client.auth.currentSession != null) {
+      await OnboardingStatus.markSeen();
+    }
+
     final destination =
-    OnboardingStatus.seen ? Routes.home : Routes.onboarding;
+        OnboardingStatus.seen ? Routes.home : Routes.onboarding;
 
     if (!mounted) return;
 

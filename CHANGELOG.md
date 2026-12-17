@@ -36,8 +36,11 @@ dart run tool/bump_version.dart patch
 - Register: country picker with flag and dial code (US by default).
 - Sign in: slower logo animation; the phone hint shows +1.
 - Onboarding: a fourth slide with the "We are DMV Soldiers" video.
-- The splash sends signed-in fans to Home, returning fans to Sign in,
-  and first-timers to onboarding; onboarding is only shown once.
+- Guests can browse Home, Games, News and Team without an account;
+  Profile, Account settings, Notifications, Partners and Ask the Coach
+  ask them to sign in first (Nico).
+- First launch: splash, then onboarding, then Home. Later launches go
+  straight to Home.
 - The app version is shown on the Profile screen.
 - Profile card: basketball leather background.
 - Onboarding is shown only once per device, even if closed halfway.

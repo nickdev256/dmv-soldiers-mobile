@@ -12,6 +12,7 @@ import 'package:dmv_soldiers/app/theme/theme_controller.dart';
 import 'package:dmv_soldiers/features/onboarding/onboarding_status.dart';
 import 'package:dmv_soldiers/features/auth/screens/login_screen.dart';
 import 'package:dmv_soldiers/features/games/screens/games_screen.dart';
+import 'package:dmv_soldiers/features/home/screens/home_screen.dart';
 import 'package:dmv_soldiers/features/roster/screens/roster_screen.dart';
 
 void main() {
@@ -82,7 +83,7 @@ void main() {
     expect(find.text('LACE UP.'), findsOneWidget);
   });
 
-  testWidgets('photo + video screens lead to sign in', (tester) async {
+  testWidgets('photo + video screens lead to Home (guests welcome)', (tester) async {
     await startApp(tester);
     await passSplash(tester);
     await tapText(tester, 'NEXT');
@@ -92,14 +93,14 @@ void main() {
     await tapText(tester, 'NEXT');
     expect(find.text('DMV SOLDIERS.'), findsOneWidget);
     await tapText(tester, 'GET STARTED');
-    expect(find.byType(LoginScreen), findsOneWidget);
+    expect(find.byType(HomeScreen), findsOneWidget);
   });
 
-  testWidgets('photo screens: SKIP goes to sign in', (tester) async {
+  testWidgets('photo screens: SKIP goes to Home', (tester) async {
     await startApp(tester);
     await passSplash(tester);
     await tapText(tester, 'SKIP');
-    expect(find.byType(LoginScreen), findsOneWidget);
+    expect(find.byType(HomeScreen), findsOneWidget);
   });
 
   testWidgets('photo screens fit a small 320px phone', (tester) async {
@@ -121,16 +122,16 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getBool('has_completed_onboarding'), isTrue);
 
-    // Close the app halfway and open it again: straight to sign in.
+    // Close the app halfway and open it again: straight to Home.
     await tester.pumpWidget(const SizedBox());
     await OnboardingStatus.load();
     await startApp(tester);
     await passSplash(tester);
     expect(find.text('LACE UP.'), findsNothing);
-    expect(find.byType(LoginScreen), findsOneWidget);
+    expect(find.byType(HomeScreen), findsOneWidget);
   });
 
-  testWidgets('a link to onboarding goes to sign in once seen', (
+  testWidgets('a link to onboarding goes to Home once seen', (
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({'has_completed_onboarding': true});
@@ -139,6 +140,17 @@ void main() {
     appRouter.go(Routes.onboarding);
     await tester.pumpAndSettle();
     expect(find.text('LACE UP.'), findsNothing);
+    expect(find.byType(HomeScreen), findsOneWidget);
+    await tester.pump(SplashScreen.duration);
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('guests who open Profile are asked to sign in', (tester) async {
+    SharedPreferences.setMockInitialValues({'has_completed_onboarding': true});
+    await OnboardingStatus.load();
+    await startApp(tester);
+    appRouter.go(Routes.profile);
+    await tester.pumpAndSettle();
     expect(find.byType(LoginScreen), findsOneWidget);
     await tester.pump(SplashScreen.duration);
     await tester.pumpAndSettle();

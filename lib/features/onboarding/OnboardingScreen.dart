@@ -69,6 +69,14 @@ class _PhotoOnboardingScreenState extends State<PhotoOnboardingScreen> {
   bool _finishing = false;
 
   @override
+  void initState() {
+    super.initState();
+    // Counts as seen as soon as it opens, so it never shows again on this
+    // device, even if the app is closed halfway through.
+    OnboardingStatus.markSeen();
+  }
+
+  @override
   void dispose() {
     _controller.dispose();
     super.dispose();
