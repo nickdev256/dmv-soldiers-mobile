@@ -57,6 +57,7 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
   // --------------------------------------------------
 
   Future<void> _changePassword() async {
+    final currentController = TextEditingController();
     final passwordController = TextEditingController();
     final confirmController = TextEditingController();
     final formKey = GlobalKey<FormState>();
@@ -72,12 +73,29 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 TextFormField(
+                  controller: currentController,
+                  obscureText: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Current password',
+                  ),
+                  validator: (value) {
+                    if (value == null || value.isEmpty) {
+                      return 'Enter your current password.';
+                    }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 14),
+                TextFormField(
                   controller: passwordController,
                   obscureText: true,
                   decoration: const InputDecoration(labelText: 'New password'),
                   validator: (value) {
                     if (value == null || value.length < 8) {
                       return 'Password must be at least 8 characters.';
+                    }
+                    if (value == currentController.text) {
+                      return 'Choose a password different from the current one.';
                     }
                     return null;
                   },
@@ -119,6 +137,7 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
     );
 
     if (shouldContinue != true || !mounted) {
+      currentController.dispose();
       passwordController.dispose();
       confirmController.dispose();
       return;
@@ -127,8 +146,39 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
     setState(() => _changingPassword = true);
 
     try {
+      // Check the current password first by signing in with it again.
+      final user = _supabase.auth.currentUser;
+      final email = user?.email;
+      final phone = user?.phone;
+      final hasEmail = email != null && email.isNotEmpty;
+
+      if (!hasEmail && (phone == null || phone.isEmpty)) {
+        _showMessage(
+          'Unable to verify your account. Please sign in again.',
+          isError: true,
+        );
+        return;
+      }
+
+      try {
+        await _supabase.auth.signInWithPassword(
+          email: hasEmail ? email : null,
+          // Supabase stores phone numbers without the leading +.
+          phone: hasEmail
+              ? null
+              : (phone!.startsWith('+') ? phone : '+$phone'),
+          password: currentController.text,
+        );
+      } on AuthException {
+        _showMessage('Your current password is incorrect.', isError: true);
+        return;
+      }
+
       await _supabase.auth.updateUser(
-        UserAttributes(password: passwordController.text),
+        UserAttributes(
+          password: passwordController.text,
+          currentPassword: currentController.text,
+        ),
       );
 
       if (!mounted) return;
@@ -142,6 +192,7 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
         isError: true,
       );
     } finally {
+      currentController.dispose();
       passwordController.dispose();
       confirmController.dispose();
 
