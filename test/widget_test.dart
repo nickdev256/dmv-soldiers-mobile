@@ -10,6 +10,7 @@ import 'package:dmv_soldiers/app/router.dart';
 import 'package:dmv_soldiers/app/theme/app_colors.dart';
 import 'package:dmv_soldiers/app/theme/theme_controller.dart';
 import 'package:dmv_soldiers/features/onboarding/onboarding_status.dart';
+import 'package:dmv_soldiers/shared/widgets/logo_flight.dart';
 import 'package:dmv_soldiers/features/auth/screens/login_screen.dart';
 import 'package:dmv_soldiers/features/games/screens/games_screen.dart';
 import 'package:dmv_soldiers/features/home/screens/home_screen.dart';
@@ -143,6 +144,34 @@ void main() {
     expect(find.byType(HomeScreen), findsOneWidget);
     await tester.pump(SplashScreen.duration);
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('on a return visit the logo flies into the Home header', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({'has_completed_onboarding': true});
+    await OnboardingStatus.load();
+    // This test needs motion on (the others turn it off).
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures();
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    tester.view.physicalSize = const Size(390, 844) * 3;
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    appRouter.go(Routes.splash);
+    await tester.pumpWidget(const DmvSoldiersApp());
+    // Step through the splash frame by frame until it leaves.
+    for (var i = 0; i < 80 && !LogoFlight.flying.value; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(LogoFlight.flying.value, isTrue, reason: 'logo is in the air');
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(LogoFlight.flying.value, isTrue, reason: 'still flying');
+    // Home's card light keeps moving, so wait a set time, not until still.
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(LogoFlight.flying.value, isFalse, reason: 'logo has landed');
+    expect(find.byType(HomeScreen), findsOneWidget);
   });
 
   testWidgets('guests who open Profile are asked to sign in', (tester) async {

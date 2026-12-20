@@ -9,6 +9,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../app/router.dart';
 import '../../app/theme/app_colors.dart';
 import 'onboarding_status.dart';
+import '../../shared/widgets/logo_flight.dart';
 
 /// Screen 01 – Brand splash: the DMV Soldiers logo, animated.
 class SplashScreen extends StatefulWidget {
@@ -94,6 +95,9 @@ class _SplashScreenState extends State<SplashScreen>
 
     if (!mounted) return;
 
+    // Going to Home: the logo flies up into Home's header.
+    if (destination == Routes.home) LogoFlight.launch(context);
+
     context.go(destination);
   }
 
@@ -178,7 +182,8 @@ class _AnimatedLogo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final logo = Image.asset(
-      'assets/images/logo.png',
+      LogoFlight.asset,
+      key: LogoFlight.splashLogoKey,
       width: width,
       semanticLabel: 'DMV Soldiers logo',
     );
@@ -188,6 +193,7 @@ class _AnimatedLogo extends StatelessWidget {
         fade,
         spring,
         shine,
+        LogoFlight.flying,
       ]),
       child: logo,
       builder: (context, child) {
@@ -196,7 +202,8 @@ class _AnimatedLogo extends StatelessWidget {
         final tilt = (1 - s) * -0.18;
 
         return Opacity(
-          opacity: fade.value,
+          // Once the logo takes off for Home, this one steps aside.
+          opacity: LogoFlight.flying.value ? 0 : fade.value,
           child: Transform.rotate(
             angle: tilt,
             child: Transform.scale(

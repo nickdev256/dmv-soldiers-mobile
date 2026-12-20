@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -20,94 +21,206 @@ class HomeHero extends StatelessWidget {
     final name = DashboardHeader.fanFirstName();
 
     // Photo shape by default; grows taller if large text needs the room.
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(20),
-      child: LayoutBuilder(
-        builder: (context, constraints) => ConstrainedBox(
-          constraints: BoxConstraints(
-            minHeight: constraints.maxWidth / (compact ? 0.8 : 0.92),
-          ),
-          child: Stack(
-            alignment: AlignmentDirectional.bottomStart,
-            children: [
-              Positioned.fill(
-                child: _HeroSlideshow(
-                  cacheWidth: (width * MediaQuery.devicePixelRatioOf(context))
-                      .round()
-                      .clamp(1, 1080),
+    return _TravelingLightBorder(
+      radius: 20,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(20),
+        child: LayoutBuilder(
+          builder: (context, constraints) => ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: constraints.maxWidth / (compact ? 0.8 : 0.92),
+            ),
+            child: Stack(
+              alignment: AlignmentDirectional.bottomStart,
+              children: [
+                Positioned.fill(
+                  child: _HeroSlideshow(
+                    cacheWidth: (width * MediaQuery.devicePixelRatioOf(context))
+                        .round()
+                        .clamp(1, 1080),
+                  ),
                 ),
-              ),
-              const Positioned.fill(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      stops: [0, 0.3, 0.62, 1],
-                      colors: [
-                        Color(0x26000000),
-                        Color(0x00000000),
-                        Color(0xB3060A10),
-                        Color(0xF5060A10),
-                      ],
+                const Positioned.fill(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        stops: [0, 0.3, 0.62, 1],
+                        colors: [
+                          Color(0x26000000),
+                          Color(0x00000000),
+                          Color(0xB3060A10),
+                          Color(0xF5060A10),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-              Padding(
-                padding: EdgeInsets.all(compact ? 18 : 22),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      'WELCOME BACK, ${name.toUpperCase()}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: text.labelMedium?.copyWith(
-                        color: const Color(0xFFFFB27A),
-                        letterSpacing: 1.6,
+                Padding(
+                  padding: EdgeInsets.all(compact ? 18 : 22),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'WELCOME BACK, ${name.toUpperCase()}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.labelMedium?.copyWith(
+                          color: const Color(0xFFFFB27A),
+                          letterSpacing: 1.6,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'ONE TEAM.\nONE MISSION.',
-                      style: text.displayLarge?.copyWith(
-                        color: Colors.white,
-                        fontSize: compact ? 32 : 38,
-                        height: 1.05,
+                      const SizedBox(height: 6),
+                      Text(
+                        'ONE TEAM.\nONE MISSION.',
+                        style: text.displayLarge?.copyWith(
+                          color: Colors.white,
+                          fontSize: compact ? 32 : 38,
+                          height: 1.05,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Follow every game, every player, every moment.',
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: text.bodyMedium?.copyWith(
-                        color: Colors.white.withValues(alpha: 0.85),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Follow every game, every player, every moment.',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.bodyMedium?.copyWith(
+                          color: Colors.white.withValues(alpha: 0.85),
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 16),
-                    FilledButton.icon(
-                      onPressed: () => openRoute(context, Routes.roster),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: Colors.white,
-                        foregroundColor: const Color(0xFF0A0E15),
-                        minimumSize: const Size(0, 48),
-                        padding: const EdgeInsets.symmetric(horizontal: 22),
+                      const SizedBox(height: 16),
+                      FilledButton.icon(
+                        onPressed: () => openRoute(context, Routes.roster),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: Colors.white,
+                          foregroundColor: const Color(0xFF0A0E15),
+                          minimumSize: const Size(0, 48),
+                          padding: const EdgeInsets.symmetric(horizontal: 22),
+                        ),
+                        icon: const Icon(Icons.groups_rounded, size: 20),
+                        label: const Text('Meet the Team'),
                       ),
-                      icon: const Icon(Icons.groups_rounded, size: 20),
-                      label: const Text('Meet the Team'),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
     );
   }
+}
+
+/// A thin border around the card with a light that travels around it:
+/// a colourless, glassy shine chasing the edge, once every few seconds.
+/// Holds still when the phone asks for reduced motion.
+class _TravelingLightBorder extends StatefulWidget {
+  const _TravelingLightBorder({required this.radius, required this.child});
+
+  final double radius;
+  final Widget child;
+
+  @override
+  State<_TravelingLightBorder> createState() => _TravelingLightBorderState();
+}
+
+class _TravelingLightBorderState extends State<_TravelingLightBorder>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 4200),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _controller
+        ..stop()
+        ..value = 0.12;
+    } else if (!_controller.isAnimating) {
+      _controller.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      foregroundPainter: _TravelingLightPainter(
+        progress: _controller,
+        radius: widget.radius,
+      ),
+      child: widget.child,
+    );
+  }
+}
+
+class _TravelingLightPainter extends CustomPainter {
+  _TravelingLightPainter({required this.progress, required this.radius})
+    : super(repaint: progress);
+
+  final Animation<double> progress;
+  final double radius;
+
+  static const _strokeWidth = 1.0;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = (Offset.zero & size).deflate(_strokeWidth / 2);
+    final rrect = RRect.fromRectAndRadius(rect, Radius.circular(radius));
+
+    // A faint edge all the way round, so the card keeps its outline.
+    canvas.drawRRect(
+      rrect,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..color = Colors.white.withValues(alpha: 0.16),
+    );
+
+    final gradient = SweepGradient(
+      transform: GradientRotation(progress.value * 2 * math.pi),
+      colors: const [
+        Color(0x00FFFFFF),
+        Color(0x00FFFFFF),
+        Color(0x66FFFFFF),
+        Color(0xF2FFFFFF),
+        Color(0x66FFFFFF),
+        Color(0x00FFFFFF),
+        Color(0x00FFFFFF),
+      ],
+      stops: const [0, 0.8, 0.85, 0.875, 0.9, 0.94, 1],
+    ).createShader(Offset.zero & size);
+
+    // Soft glow under the light, then the sharp line on top.
+    canvas.drawRRect(
+      rrect,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = _strokeWidth * 2
+        ..shader = gradient
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2),
+    );
+    canvas.drawRRect(
+      rrect,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = _strokeWidth
+        ..shader = gradient,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_TravelingLightPainter old) => old.radius != radius;
 }
 
 class _HeroPhoto {

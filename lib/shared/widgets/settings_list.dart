@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../app/theme/app_colors.dart';
+import 'rubber_band_loader.dart';
 
 /// A titled group of rows in one rounded card, like iPhone Settings.
 class SettingsGroup extends StatelessWidget {
@@ -111,9 +112,9 @@ class SettingsRow extends StatelessWidget {
     Widget? end = trailing;
     if (loading) {
       end = const SizedBox(
-        width: 20,
+        width: 30,
         height: 20,
-        child: CircularProgressIndicator(strokeWidth: 2),
+        child: RubberBandLoader(strokeWidth: 2),
       );
     } else if (end == null && onTap != null) {
       end = Icon(Icons.chevron_right_rounded, color: AppColors.outline);

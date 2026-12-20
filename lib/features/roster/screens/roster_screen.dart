@@ -8,6 +8,7 @@ import '../models/team_member.dart';
 import '../widgets/roster_tiles.dart';
 import 'player_profile_screen.dart';
 import '../../../shared/widgets/photo_header.dart';
+import '../../../shared/widgets/rubber_band_refresh.dart';
 
 /// The Team tab: players (filterable by position) and coaching staff.
 class RosterScreen extends StatefulWidget {
@@ -92,7 +93,7 @@ class _RosterScreenState extends State<RosterScreen> {
                           'will show here once the roster is announced.',
                     ),
                   )
-                : RefreshIndicator(
+                : RubberBandRefresh(
                     color: AppColors.primary,
                     onRefresh: _refresh,
                     child: CustomScrollView(
@@ -137,7 +138,7 @@ class _RosterScreenState extends State<RosterScreen> {
                           'the staff is announced.',
                     ),
                   )
-                : RefreshIndicator(
+                : RubberBandRefresh(
                     color: AppColors.primary,
                     onRefresh: _refresh,
                     child: ListView(
@@ -222,12 +223,14 @@ class _EmptyScroll extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return RefreshIndicator(
+    return RubberBandRefresh(
       color: AppColors.primary,
       onRefresh: onRefresh,
       child: LayoutBuilder(
         builder: (context, c) => SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
+          physics: const AlwaysScrollableScrollPhysics(
+            parent: BouncingScrollPhysics(),
+          ),
           child: ConstrainedBox(
             constraints: BoxConstraints(minHeight: c.maxHeight),
             child: Center(child: child),

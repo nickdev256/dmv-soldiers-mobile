@@ -12,7 +12,9 @@ import '../../../shared/utils/us_phone.dart';
 import '../../../app/theme/theme_controller.dart';
 import '../../../shared/widgets/app_version_text.dart';
 import '../../../shared/widgets/photo_header.dart';
+import '../../../shared/widgets/press_effect.dart';
 import '../../../shared/widgets/settings_list.dart';
+import '../../../shared/widgets/rubber_band_loader.dart';
 
 const String _defaultName = 'DMV Soldiers Fan';
 const String _avatarBucket = 'fan-avatars';
@@ -556,18 +558,50 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                     ],
                   ),
-                  SettingsGroup(
-                    children: [
-                      SettingsRow(
-                        icon: Icons.logout_rounded,
-                        title: _isSigningOut ? 'Signing out…' : 'Sign out',
-                        destructive: true,
-                        loading: _isSigningOut,
-                        trailing: const SizedBox.shrink(),
-                        onTap: _signOut,
+                  // Sign out: a centred button that sinks in and springs
+                  // back when pressed.
+                  Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 260),
+                      child: PressEffect(
+                        enabled: !_isSigningOut,
+                        child: SizedBox(
+                          width: double.infinity,
+                          height: 52,
+                          child: OutlinedButton.icon(
+                            onPressed: _isSigningOut ? null : _signOut,
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: AppColors.error,
+                              disabledForegroundColor: AppColors.error,
+                              backgroundColor: AppColors.errorContainer
+                                  .withValues(alpha: 0.35),
+                              side: BorderSide(
+                                color: AppColors.error.withValues(alpha: 0.5),
+                              ),
+                              shape: const StadiumBorder(),
+                              textStyle: const TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            icon: _isSigningOut
+                                ? SizedBox(
+                                    width: 27,
+                                    height: 18,
+                                    child: RubberBandLoader(
+                                      color: AppColors.error,
+                                    ),
+                                  )
+                                : const Icon(Icons.logout_rounded, size: 20),
+                            label: Text(
+                              _isSigningOut ? 'Signing out…' : 'Sign out',
+                            ),
+                          ),
+                        ),
                       ),
-                    ],
+                    ),
                   ),
+                  const SizedBox(height: 28),
                   Text(
                     'DMV Soldiers · Official Fan App',
                     textAlign: TextAlign.center,
@@ -883,8 +917,8 @@ class _ProfileHeaderCard extends StatelessWidget {
                           child: const Center(
                             child: SizedBox(
                               height: 26,
-                              width: 26,
-                              child: CircularProgressIndicator(
+                              width: 39,
+                              child: RubberBandLoader(
                                 strokeWidth: 2.5,
                                 color: Colors.white,
                               ),
@@ -951,17 +985,21 @@ class _ProfileHeaderCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 18),
-          OutlinedButton.icon(
-            onPressed: onEdit,
-            style: OutlinedButton.styleFrom(
-              foregroundColor: Colors.white,
-              side: BorderSide(color: Colors.white.withValues(alpha: 0.5)),
-              minimumSize: const Size(0, 44),
-              padding: const EdgeInsets.symmetric(horizontal: 22),
-              shape: const StadiumBorder(),
+          // Sinks in when pressed and springs back when let go.
+          PressEffect(
+            enabled: onEdit != null,
+            child: OutlinedButton.icon(
+              onPressed: onEdit,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Colors.white,
+                side: BorderSide(color: Colors.white.withValues(alpha: 0.5)),
+                minimumSize: const Size(0, 44),
+                padding: const EdgeInsets.symmetric(horizontal: 22),
+                shape: const StadiumBorder(),
+              ),
+              icon: const Icon(Icons.edit_outlined, size: 18),
+              label: const Text('Edit profile'),
             ),
-            icon: const Icon(Icons.edit_outlined, size: 18),
-            label: const Text('Edit profile'),
           ),
         ],
       ),
