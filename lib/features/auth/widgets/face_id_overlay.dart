@@ -101,7 +101,7 @@ class _FaceIdOverlayState extends State<_FaceIdOverlay>
                 color: const Color(0xF0101218),
                 borderRadius: BorderRadius.circular(30),
                 child: SizedBox(
-                  width: 220,
+                  width: 240,
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(20, 28, 20, 10),
                     child: ValueListenableBuilder<FaceIdStage>(
@@ -110,13 +110,14 @@ class _FaceIdOverlayState extends State<_FaceIdOverlay>
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           SizedBox.square(
-                            dimension: 120,
+                            dimension: 150,
                             child: AnimatedSwitcher(
                               duration: const Duration(milliseconds: 260),
                               child: AnimatedBuilder(
                                 key: ValueKey(stage == FaceIdStage.scanning),
                                 animation: Listenable.merge([_loop, _tick]),
                                 builder: (context, _) => CustomPaint(
+                                  size: const Size.square(150),
                                   painter: stage == FaceIdStage.scanning
                                       ? _FaceScanPainter(_loop.value)
                                       : _RingPainter(
@@ -176,125 +177,218 @@ class _FaceIdOverlayState extends State<_FaceIdOverlay>
   }
 }
 
-/// Corner brackets around a line-drawn face, with a green mesh that a
-/// scan line paints on from top to bottom, over and over.
+/// Green corner brackets around a wireframe face: a real head shape
+/// covered in a triangle mesh, with eyes, brows, nose and lips drawn in
+/// bright green. A soft scan line sweeps down the face, over and over.
 class _FaceScanPainter extends CustomPainter {
   _FaceScanPainter(this.t);
 
   final double t;
 
+  static const _bracket = Color(0xFF8DF5A8);
+  static const _feature = Color(0xFF9CFFB8);
+
+  // The face's outline, in a box from -1 to 1 each way.
+  static Path _headOutline() {
+    final p = Path()..moveTo(0, -1);
+    for (final side in [1.0, -1.0]) {
+      if (side < 0) p.moveTo(0, -1);
+      p
+        ..cubicTo(0.55 * side, -1, 0.92 * side, -0.82, 0.92 * side, -0.48)
+        ..cubicTo(0.93 * side, -0.22, 0.9 * side, -0.02, 0.86 * side, 0.14)
+        ..cubicTo(0.8 * side, 0.42, 0.64 * side, 0.64, 0.44 * side, 0.8)
+        ..cubicTo(0.3 * side, 0.92, 0.14 * side, 1, 0, 1);
+    }
+    return p;
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
     final w = size.width, h = size.height;
-    final line = Paint()
-      ..color = Colors.white
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.6
-      ..strokeCap = StrokeCap.round;
 
-    // Corner brackets.
-    const arm = 22.0, r = 10.0;
+    // Green corner brackets.
+    final bracket = Paint()
+      ..color = _bracket
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3.2
+      ..strokeCap = StrokeCap.round;
+    const arm = 24.0, r = 12.0;
     final b = Rect.fromLTWH(2, 2, w - 4, h - 4);
-    for (final corner in [
+    for (final (p, sx, sy) in [
       (b.topLeft, 1.0, 1.0),
       (b.topRight, -1.0, 1.0),
       (b.bottomLeft, 1.0, -1.0),
       (b.bottomRight, -1.0, -1.0),
     ]) {
-      final (p, sx, sy) = corner;
       canvas.drawPath(
         Path()
           ..moveTo(p.dx, p.dy + sy * arm)
           ..lineTo(p.dx, p.dy + sy * r)
           ..quadraticBezierTo(p.dx, p.dy, p.dx + sx * r, p.dy)
           ..lineTo(p.dx + sx * arm, p.dy),
-        line,
+        bracket,
       );
     }
 
-    // The face.
-    final face = Rect.fromCenter(
-      center: Offset(w / 2, h / 2 + 2),
-      width: w * 0.52,
-      height: h * 0.66,
-    );
-    final head = Path()..addOval(face);
+    // Everything below is drawn in face units (-1..1), scaled into place.
+    final fw = w * 0.3, fh = h * 0.39;
+    canvas.save();
+    canvas.translate(w / 2, h / 2 + h * 0.01);
+    canvas.scale(fw, fh);
+    final px = 1 / fw; // one screen pixel, in face units
 
-    // Green mesh revealed above the scan line.
-    final scanY = face.top + face.height * Curves.easeInOut.transform(t);
+    final head = _headOutline();
+
+    // Dark green skin tone.
+    canvas.drawPath(
+      head,
+      Paint()
+        ..shader = ui.Gradient.linear(const Offset(0, -1), const Offset(0, 1), [
+          const Color(0xFF0E2A18),
+          const Color(0xFF07160D),
+        ]),
+    );
+
+    // Triangle wireframe mesh across the whole face.
     canvas.save();
     canvas.clipPath(head);
-    canvas.clipRect(Rect.fromLTRB(0, 0, w, scanY));
-    final mesh = Paint()
-      ..color = _green.withValues(alpha: 0.75)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 0.9;
-    for (var i = 1; i < 8; i++) {
-      final y = face.top + face.height * i / 8;
-      final bulge = face.height * 0.04;
-      canvas.drawPath(
-        Path()
-          ..moveTo(face.left, y)
-          ..quadraticBezierTo(face.center.dx, y + bulge, face.right, y),
-        mesh,
-      );
+    const rows = 11, cols = 8;
+    Offset node(int row, int col) {
+      final y = -1.05 + 2.1 * row / rows;
+      final x = -1.05 + 2.1 * col / cols;
+      // A fixed wobble so the mesh looks organic, not like graph paper.
+      final jx = math.sin(row * 12.9898 + col * 78.233) * 0.06;
+      final jy = math.cos(row * 39.346 + col * 11.135) * 0.05;
+      // Curve the columns a little, like a face turning away at the sides.
+      return Offset(x * (1 - 0.12 * y * y) + jx, y + jy);
     }
-    for (var i = 1; i < 6; i++) {
-      final x = face.left + face.width * i / 6;
-      final lean = (x - face.center.dx) * 0.35;
-      canvas.drawPath(
-        Path()
-          ..moveTo(x - lean, face.top)
-          ..quadraticBezierTo(x + lean, face.center.dy, x - lean, face.bottom),
-        mesh,
+
+    final mesh = Paint()
+      ..color = _green.withValues(alpha: 0.5)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.8 * px;
+    final meshPath = Path();
+    for (var row = 0; row < rows; row++) {
+      for (var col = 0; col < cols; col++) {
+        final a = node(row, col), b2 = node(row, col + 1);
+        final c = node(row + 1, col), d = node(row + 1, col + 1);
+        meshPath
+          ..moveTo(a.dx, a.dy)
+          ..lineTo(b2.dx, b2.dy)
+          ..lineTo(d.dx, d.dy)
+          ..lineTo(c.dx, c.dy)
+          ..close()
+          ..moveTo(
+            (row + col).isEven ? a.dx : b2.dx,
+            (row + col).isEven ? a.dy : b2.dy,
+          )
+          ..lineTo(
+            (row + col).isEven ? d.dx : c.dx,
+            (row + col).isEven ? d.dy : c.dy,
+          );
+      }
+    }
+    canvas.drawPath(meshPath, mesh);
+
+    // A brighter band where the scan line passes.
+    final scanY = -1.1 + 2.2 * Curves.easeInOut.transform(t);
+    canvas.drawRect(
+      Rect.fromLTRB(-1.2, scanY - 0.35, 1.2, scanY + 0.05),
+      Paint()
+        ..shader = ui.Gradient.linear(
+          Offset(0, scanY - 0.35),
+          Offset(0, scanY + 0.05),
+          [_green.withValues(alpha: 0), _green.withValues(alpha: 0.22)],
+        ),
+    );
+    canvas.restore();
+
+    // Face outline.
+    canvas.drawPath(
+      head,
+      Paint()
+        ..color = Colors.white.withValues(alpha: 0.85)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5 * px,
+    );
+
+    final feature = Paint()
+      ..color = _feature
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.8 * px
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final glow = Paint()
+      ..color = _green.withValues(alpha: 0.6)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3.2 * px
+      ..maskFilter = MaskFilter.blur(BlurStyle.normal, 2 * px);
+
+    final features = Path();
+    for (final side in [-1.0, 1.0]) {
+      final cx = 0.38 * side;
+      // Brow.
+      features
+        ..moveTo(0.14 * side, -0.3)
+        ..quadraticBezierTo(0.36 * side, -0.42, 0.6 * side, -0.3);
+      // Almond eye.
+      features
+        ..moveTo(cx - 0.17, -0.12)
+        ..quadraticBezierTo(cx, -0.27, cx + 0.17, -0.12)
+        ..quadraticBezierTo(cx, -0.01, cx - 0.17, -0.12);
+      // Side of the nose.
+      features
+        ..moveTo(0.09 * side, -0.1)
+        ..quadraticBezierTo(0.1 * side, 0.12, 0.15 * side, 0.3);
+    }
+    // Bottom of the nose.
+    features
+      ..moveTo(-0.2, 0.33)
+      ..quadraticBezierTo(-0.12, 0.42, 0, 0.38)
+      ..quadraticBezierTo(0.12, 0.42, 0.2, 0.33);
+    // Lips: cupid's bow, the line between them, and the lower lip.
+    final lips = Path()
+      ..moveTo(-0.32, 0.6)
+      ..quadraticBezierTo(-0.14, 0.48, 0, 0.53)
+      ..quadraticBezierTo(0.14, 0.48, 0.32, 0.6)
+      ..quadraticBezierTo(0, 0.8, -0.32, 0.6)
+      ..close();
+    canvas.drawPath(lips, Paint()..color = _green.withValues(alpha: 0.28));
+    features
+      ..addPath(lips, Offset.zero)
+      ..moveTo(-0.32, 0.6)
+      ..quadraticBezierTo(0, 0.63, 0.32, 0.6);
+
+    canvas.drawPath(features, glow);
+    canvas.drawPath(features, feature);
+
+    // Pupils.
+    for (final side in [-1.0, 1.0]) {
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: Offset(0.38 * side, -0.13),
+          width: 0.1,
+          height: 0.1 * fw / fh,
+        ),
+        Paint()..color = _feature,
       );
     }
     canvas.restore();
 
-    final featurePaint = Paint()
-      ..color = Colors.white
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2
-      ..strokeCap = StrokeCap.round;
-    canvas.drawPath(head, featurePaint);
-    final eyeY = face.top + face.height * 0.4;
-    for (final dx in [-0.2, 0.2]) {
-      final ex = face.center.dx + face.width * dx;
-      canvas.drawLine(Offset(ex - 6, eyeY), Offset(ex + 6, eyeY), featurePaint);
-    }
-    canvas.drawPath(
-      Path()
-        ..moveTo(face.center.dx, eyeY + 6)
-        ..lineTo(face.center.dx, face.top + face.height * 0.62)
-        ..lineTo(face.center.dx - 4, face.top + face.height * 0.62),
-      featurePaint,
-    );
-    canvas.drawArc(
-      Rect.fromCenter(
-        center: Offset(face.center.dx, face.top + face.height * 0.7),
-        width: face.width * 0.36,
-        height: face.height * 0.12,
-      ),
-      0.2,
-      math.pi - 0.4,
-      false,
-      featurePaint,
-    );
-
-    // The scan line itself, with a soft glow.
-    final glow = Paint()
-      ..shader = ui.Gradient.linear(
-        Offset(face.left, scanY),
-        Offset(face.right, scanY),
-        [_green.withValues(alpha: 0), _green, _green.withValues(alpha: 0)],
-        [0, 0.5, 1],
-      )
-      ..strokeWidth = 2.4
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2);
+    // The scan line itself, across the brackets.
+    final lineY = h / 2 + h * 0.01 + scanY * fh;
     canvas.drawLine(
-      Offset(face.left - 8, scanY),
-      Offset(face.right + 8, scanY),
-      glow,
+      Offset(w * 0.12, lineY),
+      Offset(w * 0.88, lineY),
+      Paint()
+        ..shader = ui.Gradient.linear(
+          Offset(w * 0.12, lineY),
+          Offset(w * 0.88, lineY),
+          [_green.withValues(alpha: 0), _green, _green.withValues(alpha: 0)],
+          [0, 0.5, 1],
+        )
+        ..strokeWidth = 2
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.5),
     );
   }
 
