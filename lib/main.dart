@@ -1,9 +1,9 @@
-
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app/app.dart';
 import 'app/theme/theme_controller.dart';
+import 'shared/language/app_language.dart';
 import 'core/config/supabase_config.dart';
 import 'features/onboarding/onboarding_status.dart';
 
@@ -23,4 +23,5 @@ Future<void> main() async {
 
   // Restore the saved theme without delaying the first screen.
   themeController.load();
+  languageController.load();
 }

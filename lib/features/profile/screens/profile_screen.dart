@@ -12,6 +12,8 @@ import '../../../shared/utils/us_phone.dart';
 import '../../../app/theme/theme_controller.dart';
 import '../../../shared/widgets/app_version_text.dart';
 import '../../../shared/widgets/photo_header.dart';
+import '../../../shared/language/app_language.dart';
+import '../../../shared/language/language_picker.dart';
 import '../../../shared/widgets/press_effect.dart';
 import '../../../shared/widgets/settings_list.dart';
 import '../../../shared/widgets/rubber_band_loader.dart';
@@ -525,6 +527,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         title: 'Account settings',
                         subtitle: 'Password, alerts, delete account',
                         onTap: () => context.push(Routes.accountSettings),
+                      ),
+                    ],
+                  ),
+                  SettingsGroup(
+                    title: 'General',
+                    children: [
+                      ValueListenableBuilder<String>(
+                        valueListenable: languageController,
+                        builder: (context, language, _) => SettingsRow(
+                          icon: Icons.translate_rounded,
+                          title: 'Language',
+                          value: language,
+                          onTap: () => showLanguagePicker(context),
+                        ),
                       ),
                     ],
                   ),

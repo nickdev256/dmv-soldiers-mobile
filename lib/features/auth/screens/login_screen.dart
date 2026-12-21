@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -10,6 +11,8 @@ import '../../../app/theme/app_colors.dart';
 import '../../../shared/widgets/confetti_burst.dart';
 import '../../../shared/widgets/form_widgets.dart';
 import '../services/auth_service.dart';
+import '../services/face_id_service.dart';
+import '../widgets/face_id_overlay.dart';
 import '../../../shared/utils/us_phone.dart';
 import '../../../shared/widgets/photo_header.dart';
 import '../../../shared/widgets/rubber_band_loader.dart';
@@ -44,6 +47,11 @@ class _LoginScreenState extends State<LoginScreen>
   final _passwordController = TextEditingController();
 
   final AuthService _authService = AuthService();
+  final FaceIdService _faceId = FaceIdService();
+  final _faceIdOverlay = FaceIdOverlayController();
+
+  /// Set when the fan cancels the Face ID card while the phone is asking.
+  bool _faceIdCancelled = false;
 
   bool _obscurePassword = true;
   bool _isLoading = false;
@@ -132,6 +140,7 @@ class _LoginScreenState extends State<LoginScreen>
 
   @override
   void dispose() {
+    _faceIdOverlay.close();
     _dropController.dispose();
     _shakeController.dispose();
     _arrowController.dispose();
@@ -227,6 +236,111 @@ class _LoginScreenState extends State<LoginScreen>
     if (_errorHint != null) setState(() => _errorHint = null);
   }
 
+  /// Face ID sign in: the phone confirms it's the fan, then the login
+  /// saved at their last password sign in is used.
+  Future<void> _continueWithFaceId() async {
+    if (_isLoading) return;
+    FocusScope.of(context).unfocus();
+    _clearErrorHint();
+
+    if (!await _faceId.isAvailable()) {
+      if (!mounted) return;
+      _showSignInError(
+        "Face ID isn't set up on this phone. Turn it on in Settings, "
+        'or sign in with your password.',
+      );
+      return;
+    }
+    if (!await _faceId.hasSavedLogin()) {
+      if (!mounted) return;
+      _showSignInError(
+        'Sign in with your password once on this phone, and Face ID '
+        'will work next time.',
+      );
+      return;
+    }
+    if (!mounted) return;
+
+    setState(() => _isLoading = true);
+    _faceIdCancelled = false;
+    _faceIdOverlay.show(
+      context,
+      onCancel: () {
+        _faceIdCancelled = true;
+        _faceIdOverlay.close();
+      },
+    );
+
+    try {
+      // Let the scan play for a moment before the phone asks.
+      await Future<void>.delayed(const Duration(milliseconds: 900));
+      final login = _faceIdCancelled ? null : await _faceId.unlock();
+      if (!mounted) return;
+      if (login == null || _faceIdCancelled) {
+        _faceIdOverlay.close();
+        if (!_faceIdCancelled) {
+          _showSignInError(
+            "Face ID didn't match. Try again, or sign in with your password.",
+          );
+        }
+        return;
+      }
+
+      _faceIdOverlay.stage.value = FaceIdStage.processing;
+      final isEmail = login.identifier.contains('@');
+      final response = await _authService.signIn(
+        email: isEmail ? login.identifier : null,
+        phone: isEmail ? null : _normalizePhoneNumber(login.identifier),
+        password: login.password,
+      );
+      if (!mounted) return;
+      if (response.session == null) {
+        _faceIdOverlay.close();
+        _showSignInError('Sign in was not completed. Please try again.');
+        return;
+      }
+
+      HapticFeedback.lightImpact();
+      _faceIdOverlay.stage.value = FaceIdStage.unlocked;
+      await Future<void>.delayed(const Duration(milliseconds: 900));
+      _faceIdOverlay.close();
+      if (!mounted) return;
+      _goToDestination();
+    } on AuthException catch (e) {
+      _faceIdOverlay.close();
+      if (!mounted) return;
+      // The saved password no longer works (changed elsewhere): forget it.
+      if (e.message.toLowerCase().contains('invalid login credentials')) {
+        await _faceId.clearSavedLogin();
+        if (!mounted) return;
+        _showSignInError(
+          'Your password has changed since Face ID was set up. Sign in '
+          'with your new password to turn Face ID back on.',
+        );
+        return;
+      }
+      _showSignInError(_friendlyError(e));
+    } catch (_) {
+      _faceIdOverlay.close();
+      if (!mounted) return;
+      _showSignInError(
+        "We couldn't reach the server. Check your internet connection "
+        'and try again.',
+      );
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  /// Social sign in needs each provider switched on in Supabase first.
+  void _continueWithSocial(String provider) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text('Sign in with $provider is coming soon.')),
+      );
+  }
+
   Future<void> _signIn() async {
     if (_isLoading) return;
 
@@ -263,6 +377,13 @@ class _LoginScreenState extends State<LoginScreen>
         _showSignInError('Sign in was not completed. Please try again.');
         return;
       }
+
+      // Keep this login so "Continue with Face ID" works next time.
+      await _faceId.saveLogin(
+        identifier: identifier,
+        password: _passwordController.text,
+      );
+      if (!mounted) return;
 
       // A moment of celebration: a tick on the button and confetti
       // bursting out of it, then on to the app.
@@ -311,13 +432,13 @@ class _LoginScreenState extends State<LoginScreen>
     return InputDecoration(
       hintText: hint,
       hintStyle: TextStyle(color: _Court.hint),
-      prefixIcon: Icon(icon, color: _Court.hint, size: 22),
+      prefixIcon: Icon(icon, color: _Court.hint, size: 20),
       suffixIcon: suffix,
       filled: true,
       fillColor: _Court.field,
       isDense: true,
       errorMaxLines: 2,
-      contentPadding: const EdgeInsets.symmetric(vertical: 17, horizontal: 14),
+      contentPadding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
       enabledBorder: border(_Court.border),
       focusedBorder: border(_Court.orange, 2),
       errorBorder: border(AppColors.error),
@@ -404,7 +525,7 @@ class _LoginScreenState extends State<LoginScreen>
                     sheetWidth: constraints.maxWidth,
                     keyboardOpen: false,
                     maxHeight: maxSheetHeight,
-                    vPad: 24,
+                    vPad: 20,
                   ),
                 ),
               ],
@@ -508,7 +629,7 @@ class _LoginScreenState extends State<LoginScreen>
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _badge(large ? 190 : 150),
+        _badge(large ? 190 : 170),
         SizedBox(height: large ? 18 : 12),
         Text(
           'Game day starts here.',
@@ -648,7 +769,7 @@ class _LoginScreenState extends State<LoginScreen>
                 height: 1.4,
               ),
             ),
-            const SizedBox(height: 22),
+            const SizedBox(height: 16),
 
             AnimatedBuilder(
               animation: _shakeController,
@@ -682,7 +803,7 @@ class _LoginScreenState extends State<LoginScreen>
                     ),
                   ),
 
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 12),
 
                   // Password.
                   LabeledField(
@@ -775,12 +896,12 @@ class _LoginScreenState extends State<LoginScreen>
               ),
             ),
 
-            const SizedBox(height: 8),
+            const SizedBox(height: 4),
 
             // Sign in button.
             SizedBox(
               key: _signInButtonKey,
-              height: 56,
+              height: 48,
               child: FilledButton(
                 onPressed: _isLoading || _signedIn ? null : _signIn,
                 style: FilledButton.styleFrom(
@@ -806,12 +927,12 @@ class _LoginScreenState extends State<LoginScreen>
                     : Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          const Icon(Icons.sports_basketball, size: 22),
+                          const Icon(Icons.sports_basketball, size: 20),
                           const SizedBox(width: 10),
                           const Text(
                             'Sign in',
                             style: TextStyle(
-                              fontSize: 17,
+                              fontSize: 16,
                               fontWeight: FontWeight.w900,
                               letterSpacing: 0.5,
                             ),
@@ -840,6 +961,78 @@ class _LoginScreenState extends State<LoginScreen>
                         ],
                       ),
               ),
+            ),
+
+            const SizedBox(height: 10),
+
+            // Face ID sign in.
+            SizedBox(
+              height: 46,
+              child: OutlinedButton.icon(
+                onPressed: _isLoading || _signedIn ? null : _continueWithFaceId,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: _Court.ink,
+                  backgroundColor: _Court.field,
+                  side: BorderSide(color: _Court.border),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                ),
+                icon: Icon(Icons.face_retouching_natural, color: _Court.orange),
+                label: const Text(
+                  'Continue with Face ID',
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ),
+
+            const SizedBox(height: 14),
+
+            // "or continue with" divider.
+            Row(
+              children: [
+                Expanded(child: Divider(color: _Court.border)),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Text(
+                    'or continue with',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: _Court.muted,
+                    ),
+                  ),
+                ),
+                Expanded(child: Divider(color: _Court.border)),
+              ],
+            ),
+
+            const SizedBox(height: 12),
+
+            // Social sign in.
+            Row(
+              children: [
+                for (final (name, icon, color) in [
+                  ('Google', FontAwesomeIcons.google, const Color(0xFFEA4335)),
+                  ('Apple', FontAwesomeIcons.apple, _Court.ink),
+                  (
+                    'Facebook',
+                    FontAwesomeIcons.facebook,
+                    const Color(0xFF1877F2),
+                  ),
+                  ('X', FontAwesomeIcons.xTwitter, _Court.ink),
+                ]) ...[
+                  if (name != 'Google') const SizedBox(width: 12),
+                  Expanded(
+                    child: _SocialButton(
+                      label: 'Continue with $name',
+                      icon: icon,
+                      color: color,
+                      onTap: _isLoading
+                          ? null
+                          : () => _continueWithSocial(name),
+                    ),
+                  ),
+                ],
+              ],
             ),
 
             const SizedBox(height: 10),
@@ -883,6 +1076,44 @@ class _LoginScreenState extends State<LoginScreen>
 // --------------------------------------------------
 
 /// The friendly message under the fields when sign in fails.
+class _SocialButton extends StatelessWidget {
+  const _SocialButton({
+    required this.label,
+    required this.icon,
+    required this.color,
+    required this.onTap,
+  });
+
+  final String label;
+  final FaIconData icon;
+  final Color color;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      child: SizedBox(
+        height: 44,
+        child: OutlinedButton(
+          onPressed: onTap,
+          style: OutlinedButton.styleFrom(
+            padding: EdgeInsets.zero,
+            backgroundColor: _Court.field,
+            side: BorderSide(color: _Court.border),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+          ),
+          child: FaIcon(icon, size: 19, color: color),
+        ),
+      ),
+    );
+  }
+}
+
 class _SignInHint extends StatelessWidget {
   const _SignInHint({super.key, required this.message});
 

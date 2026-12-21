@@ -43,6 +43,9 @@ dependencies:
   shared_preferences: ^2.5.6
   country_picker: ^2.0.28
   package_info_plus: ^10.2.2
+  local_auth: ^3.0.4
+  flutter_secure_storage: ^11.2.0
+  font_awesome_flutter: ^11.0.0
 
 dev_dependencies:
   flutter_test:
