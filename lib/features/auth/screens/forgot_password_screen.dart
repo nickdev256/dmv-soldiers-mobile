@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../app/router.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../shared/widgets/form_widgets.dart';
+import '../../../shared/widgets/photo_header.dart';
 import '../password_strength.dart';
 import '../services/auth_service.dart';
+import '../widgets/auth_photo_header.dart';
 import '../widgets/auth_step_header.dart';
 import '../../../shared/widgets/rubber_band_loader.dart';
 
@@ -123,108 +126,136 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Team photo across the top; the form starts where it fades out.
+    final photoHeight = authPhotoHeight(context);
+
     return Scaffold(
       backgroundColor: AppColors.surface,
+      extendBodyBehindAppBar: true,
       appBar: AppBar(
-        backgroundColor: AppColors.surface,
+        backgroundColor: Colors.transparent,
+        foregroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
+        // The photo is dark, so the clock and battery stay white.
+        systemOverlayStyle: SystemUiOverlayStyle.light,
         leading: IconButton(
-          onPressed: _isLoading ? null : () => context.pop(),
+          onPressed: _isLoading
+              ? null
+              : () => context.canPop()
+                    ? context.pop()
+                    : context.go(Routes.signIn),
           icon: const Icon(Icons.arrow_back),
         ),
       ),
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const AuthStepHeader(
-                      step: 1,
-                      icon: Icons.lock_reset_rounded,
-                      title: 'Forgot your password?',
-                      message:
-                          'Enter the email on your DMV Soldiers account and we will send '
-                          'you a 6-digit code to reset it.',
-                    ),
+      body: Stack(
+        children: [
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: photoHeight,
+            child: const AuthPhotoHeader(
+              image: TeamPhotos.huddleDark,
+              alignment: Alignment(0, -0.2),
+            ),
+          ),
+          SafeArea(
+            top: false,
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(26, photoHeight - 64, 26, 24),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 440),
+                  child: Form(
+                    key: _formKey,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const AuthStepHeader(
+                          step: 1,
+                          icon: Icons.lock_reset_rounded,
+                          title: 'Forgot your password?',
+                          message:
+                              'Enter the email on your DMV Soldiers account and we will send '
+                              'you a 6-digit code to reset it.',
+                        ),
 
-                    const SizedBox(height: 34),
+                        const SizedBox(height: 34),
 
-                    LabeledField(
-                      label: 'Email address',
-                      child: TextFormField(
-                        controller: _emailController,
-                        enabled: !_isLoading,
-                        keyboardType: TextInputType.emailAddress,
-                        textInputAction: TextInputAction.done,
-                        autofillHints: const [AutofillHints.email],
-                        decoration: InputDecoration(
-                          hintText: 'Enter your registered email',
-                          prefixIcon: Icon(
-                            Icons.email_outlined,
-                            color: AppColors.secondary,
+                        LabeledField(
+                          label: 'Email address',
+                          child: TextFormField(
+                            controller: _emailController,
+                            enabled: !_isLoading,
+                            keyboardType: TextInputType.emailAddress,
+                            textInputAction: TextInputAction.done,
+                            autofillHints: const [AutofillHints.email],
+                            decoration: InputDecoration(
+                              hintText: 'Enter your registered email',
+                              prefixIcon: Icon(
+                                Icons.email_outlined,
+                                color: AppColors.secondary,
+                              ),
+                            ),
+                            validator: (value) {
+                              if (value == null || value.trim().isEmpty) {
+                                return 'Please enter your email address';
+                              }
+
+                              if (!isValidEmail(value)) {
+                                return 'Enter a valid email address';
+                              }
+
+                              return null;
+                            },
+                            onFieldSubmitted: (_) => _continue(),
                           ),
                         ),
-                        validator: (value) {
-                          if (value == null || value.trim().isEmpty) {
-                            return 'Please enter your email address';
-                          }
 
-                          if (!isValidEmail(value)) {
-                            return 'Enter a valid email address';
-                          }
+                        const SizedBox(height: 28),
 
-                          return null;
-                        },
-                        onFieldSubmitted: (_) => _continue(),
-                      ),
+                        SizedBox(
+                          height: 54,
+                          child: FilledButton(
+                            onPressed: _isLoading ? null : _continue,
+                            child: _isLoading
+                                ? const SizedBox(
+                                    height: 22,
+                                    width: 33,
+                                    child: RubberBandLoader(
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : const Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Text('Send code'),
+                                      SizedBox(width: 10),
+                                      Icon(Icons.arrow_forward_rounded),
+                                    ],
+                                  ),
+                          ),
+                        ),
+
+                        const SizedBox(height: 24),
+
+                        TextButton(
+                          onPressed: _isLoading
+                              ? null
+                              : () => context.go(Routes.signIn),
+                          child: const Text('Back to login'),
+                        ),
+                      ],
                     ),
-
-                    const SizedBox(height: 28),
-
-                    SizedBox(
-                      height: 54,
-                      child: FilledButton(
-                        onPressed: _isLoading ? null : _continue,
-                        child: _isLoading
-                            ? const SizedBox(
-                                height: 22,
-                                width: 33,
-                                child: RubberBandLoader(
-                                  strokeWidth: 2,
-                                  color: Colors.white,
-                                ),
-                              )
-                            : const Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Text('Send code'),
-                                  SizedBox(width: 10),
-                                  Icon(Icons.arrow_forward_rounded),
-                                ],
-                              ),
-                      ),
-                    ),
-
-                    const SizedBox(height: 24),
-
-                    TextButton(
-                      onPressed: _isLoading
-                          ? null
-                          : () => context.go(Routes.signIn),
-                      child: const Text('Back to login'),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ),
           ),
-        ),
+        ],
       ),
     );
   }

@@ -104,7 +104,8 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
         backgroundColor: AppColors.surface,
         elevation: 0,
         leading: IconButton(
-          onPressed: () => context.pop(),
+          onPressed: () =>
+              context.canPop() ? context.pop() : context.go(Routes.signIn),
           icon: const Icon(Icons.arrow_back),
         ),
       ),

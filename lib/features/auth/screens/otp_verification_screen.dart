@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../app/router.dart';
 import '../../../app/theme/app_colors.dart';
 import '../services/auth_service.dart';
+import '../../../shared/widgets/photo_header.dart';
+import '../widgets/auth_photo_header.dart';
 import '../widgets/otp_input.dart';
 import '../widgets/auth_step_header.dart';
 import '../../../shared/widgets/rubber_band_loader.dart';
@@ -213,119 +216,149 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
   // Main screen
   // --------------------------------------------------
 
+  // This screen is opened with `go`, so there is usually nothing to pop:
+  // fall back to the screen that sent the code.
+  void _goBack() {
+    if (context.canPop()) {
+      context.pop();
+      return;
+    }
+    context.go(_isRegistration ? Routes.register : Routes.forgotPassword);
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
     final isBusy = _isLoading || _isResending;
 
+    final photoHeight = authPhotoHeight(context);
+
     return Scaffold(
       backgroundColor: AppColors.surface,
+      extendBodyBehindAppBar: true,
       appBar: AppBar(
-        backgroundColor: AppColors.surface,
+        backgroundColor: Colors.transparent,
+        foregroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
+        // The photo is dark, so the clock and battery stay white.
+        systemOverlayStyle: SystemUiOverlayStyle.light,
         leading: IconButton(
-          onPressed: isBusy ? null : () => context.pop(),
+          onPressed: isBusy ? null : _goBack,
           icon: const Icon(Icons.arrow_back),
         ),
       ),
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  AuthStepHeader(
-                    step: _isRegistration ? null : 2,
-                    icon: _isRegistration
-                        ? Icons.mark_email_read_outlined
-                        : Icons.pin_outlined,
-                    title: _screenTitle,
-                    message: _description,
-                    highlight: _cleanEmail,
-                  ),
-
-                  const SizedBox(height: 34),
-
-                  Text('6-digit code', style: theme.textTheme.labelLarge),
-
-                  const SizedBox(height: 16),
-
-                  OtpInput(
-                    length: 6,
-                    onChanged: (value) {
-                      setState(() => _otp = value);
-                    },
-                  ),
-
-                  const SizedBox(height: 30),
-
-                  SizedBox(
-                    height: 54,
-                    child: FilledButton(
-                      onPressed: isBusy ? null : _verifyOtp,
-                      child: _isLoading
-                          ? const SizedBox(
-                              height: 22,
-                              width: 33,
-                              child: RubberBandLoader(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                          : Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Text(
-                                  _isRegistration
-                                      ? 'Verify email'
-                                      : 'Verify code',
-                                ),
-                                const SizedBox(width: 10),
-                                const Icon(Icons.arrow_forward_rounded),
-                              ],
-                            ),
-                    ),
-                  ),
-
-                  const SizedBox(height: 24),
-
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+      body: Stack(
+        children: [
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: photoHeight,
+            child: const AuthPhotoHeader(image: TeamPhotos.ballOnCourt),
+          ),
+          SafeArea(
+            top: false,
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(26, photoHeight - 64, 26, 24),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 440),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Flexible(
-                        child: Text(
-                          "Didn't receive the code?",
-                          style: theme.textTheme.bodySmall,
+                      AuthStepHeader(
+                        step: _isRegistration ? null : 2,
+                        icon: _isRegistration
+                            ? Icons.mark_email_read_outlined
+                            : Icons.pin_outlined,
+                        title: _screenTitle,
+                        message: _description,
+                        highlight: _cleanEmail,
+                      ),
+
+                      const SizedBox(height: 34),
+
+                      Text('6-digit code', style: theme.textTheme.labelLarge),
+
+                      const SizedBox(height: 16),
+
+                      OtpInput(
+                        length: 6,
+                        onChanged: (value) {
+                          setState(() => _otp = value);
+                        },
+                      ),
+
+                      const SizedBox(height: 30),
+
+                      SizedBox(
+                        height: 54,
+                        child: FilledButton(
+                          onPressed: isBusy ? null : _verifyOtp,
+                          child: _isLoading
+                              ? const SizedBox(
+                                  height: 22,
+                                  width: 33,
+                                  child: RubberBandLoader(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Text(
+                                      _isRegistration
+                                          ? 'Verify email'
+                                          : 'Verify code',
+                                    ),
+                                    const SizedBox(width: 10),
+                                    const Icon(Icons.arrow_forward_rounded),
+                                  ],
+                                ),
                         ),
                       ),
+
+                      const SizedBox(height: 24),
+
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              "Didn't receive the code?",
+                              style: theme.textTheme.bodySmall,
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: isBusy ? null : _resendOtp,
+                            child: _isResending
+                                ? const SizedBox(
+                                    height: 16,
+                                    width: 24,
+                                    child: RubberBandLoader(strokeWidth: 2),
+                                  )
+                                : const Text('Resend'),
+                          ),
+                        ],
+                      ),
+
+                      const SizedBox(height: 12),
+
                       TextButton(
-                        onPressed: isBusy ? null : _resendOtp,
-                        child: _isResending
-                            ? const SizedBox(
-                                height: 16,
-                                width: 24,
-                                child: RubberBandLoader(strokeWidth: 2),
-                              )
-                            : const Text('Resend'),
+                        onPressed: isBusy ? null : _goToLogin,
+                        child: const Text('Back to login'),
                       ),
                     ],
                   ),
-
-                  const SizedBox(height: 12),
-
-                  TextButton(
-                    onPressed: isBusy ? null : _goToLogin,
-                    child: const Text('Back to login'),
-                  ),
-                ],
+                ),
               ),
             ),
           ),
-        ),
+        ],
       ),
     );
   }
