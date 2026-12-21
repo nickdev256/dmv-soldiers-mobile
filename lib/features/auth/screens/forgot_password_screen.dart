@@ -8,6 +8,7 @@ import '../../../shared/widgets/form_widgets.dart';
 import '../password_strength.dart';
 import '../services/auth_service.dart';
 import '../widgets/auth_step_header.dart';
+import '../../../shared/widgets/rubber_band_loader.dart';
 
 class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({super.key});
@@ -193,8 +194,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                         child: _isLoading
                             ? const SizedBox(
                                 height: 22,
-                                width: 22,
-                                child: CircularProgressIndicator(
+                                width: 33,
+                                child: RubberBandLoader(
                                   strokeWidth: 2,
                                   color: Colors.white,
                                 ),

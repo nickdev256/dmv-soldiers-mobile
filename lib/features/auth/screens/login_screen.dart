@@ -1,4 +1,3 @@
-
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -8,10 +7,12 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../app/router.dart';
 import '../../../app/theme/app_colors.dart';
+import '../../../shared/widgets/confetti_burst.dart';
 import '../../../shared/widgets/form_widgets.dart';
 import '../services/auth_service.dart';
 import '../../../shared/utils/us_phone.dart';
 import '../../../shared/widgets/photo_header.dart';
+import '../../../shared/widgets/rubber_band_loader.dart';
 
 // Screen palette mapped onto the existing app design system.
 class _Court {
@@ -37,7 +38,7 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   final _formKey = GlobalKey<FormState>();
   final _identifierController = TextEditingController();
   final _passwordController = TextEditingController();
@@ -47,6 +48,26 @@ class _LoginScreenState extends State<LoginScreen>
   bool _obscurePassword = true;
   bool _isLoading = false;
   bool _dropStarted = false;
+
+  /// Friendly explanation shown under the fields after a failed sign in.
+  String? _errorHint;
+
+  /// True for the short celebration after a successful sign in.
+  bool _signedIn = false;
+
+  final _signInButtonKey = GlobalKey();
+
+  // The arrow on the Sign in button flies off to the right when tapped.
+  late final AnimationController _arrowController = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 260),
+  );
+
+  // A short side-to-side shake of the fields when sign in fails.
+  late final AnimationController _shakeController = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 480),
+  );
 
   // Basketball entrance animation.
   late final AnimationController _dropController = AnimationController(
@@ -74,9 +95,7 @@ class _LoginScreenState extends State<LoginScreen>
     context.go(
       Uri(
         path: Routes.register,
-        queryParameters: from == null || from.isEmpty
-            ? null
-            : {'from': from},
+        queryParameters: from == null || from.isEmpty ? null : {'from': from},
       ).toString(),
     );
   }
@@ -87,9 +106,7 @@ class _LoginScreenState extends State<LoginScreen>
     context.go(
       Uri(
         path: Routes.forgotPassword,
-        queryParameters: from == null || from.isEmpty
-            ? null
-            : {'from': from},
+        queryParameters: from == null || from.isEmpty ? null : {'from': from},
       ).toString(),
     );
   }
@@ -116,6 +133,8 @@ class _LoginScreenState extends State<LoginScreen>
   @override
   void dispose() {
     _dropController.dispose();
+    _shakeController.dispose();
+    _arrowController.dispose();
     _identifierController.dispose();
     _passwordController.dispose();
     super.dispose();
@@ -160,10 +179,61 @@ class _LoginScreenState extends State<LoginScreen>
     return null;
   }
 
+  /// Shakes the fields, then slides the friendly hint out under them.
+  Future<void> _showSignInError(String? hint) async {
+    _arrowController.reset();
+    HapticFeedback.mediumImpact();
+    setState(() => _errorHint = null);
+    await _shakeController.forward(from: 0);
+    if (!mounted || hint == null) return;
+    setState(() => _errorHint = hint);
+  }
+
+  /// Puts Supabase's error into plain, friendly words.
+  String _friendlyError(AuthException e) {
+    final message = e.message.toLowerCase();
+
+    if (message.contains('invalid login credentials')) {
+      return _isEmail
+          ? "That email and password don't match. Check for typos, "
+                'or tap Forgot password.'
+          : "That phone number and password don't match. Check for typos, "
+                'or tap Forgot password.';
+    }
+    if (message.contains('email not confirmed')) {
+      return 'Please confirm your email first. Check your inbox for the code '
+          'we sent you.';
+    }
+    if (message.contains('phone not confirmed')) {
+      return 'Please confirm your phone number first. Check your messages '
+          'for the code we sent you.';
+    }
+    if (message.contains('too many') || message.contains('rate limit')) {
+      return 'Too many tries. Take a short break, then try again.';
+    }
+    return e.message;
+  }
+
+  /// Where the Sign in button is on screen, for the confetti to start from.
+  Offset? _signInButtonCenter() {
+    final box =
+        _signInButtonKey.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return null;
+    return box.localToGlobal(box.size.center(Offset.zero));
+  }
+
+  /// Hides the hint as soon as the fan starts fixing their details.
+  void _clearErrorHint() {
+    if (_errorHint != null) setState(() => _errorHint = null);
+  }
+
   Future<void> _signIn() async {
     if (_isLoading) return;
 
-    if (!(_formKey.currentState?.validate() ?? false)) return;
+    if (!(_formKey.currentState?.validate() ?? false)) {
+      _showSignInError(null);
+      return;
+    }
 
     FocusScope.of(context).unfocus();
 
@@ -172,7 +242,13 @@ class _LoginScreenState extends State<LoginScreen>
 
     setState(() {
       _isLoading = true;
+      _errorHint = null;
     });
+
+    // Let the arrow fly off before the spinner takes its place.
+    await _arrowController.forward(from: 0);
+    if (!mounted) return;
+    setState(() {}); // swap the button content for the spinner
 
     try {
       final response = await _authService.signIn(
@@ -184,40 +260,28 @@ class _LoginScreenState extends State<LoginScreen>
       if (!mounted) return;
 
       if (response.user == null || response.session == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Sign in was not completed. Please try again.'),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-
+        _showSignInError('Sign in was not completed. Please try again.');
         return;
       }
+
+      // A moment of celebration: a tick on the button and confetti
+      // bursting out of it, then on to the app.
+      HapticFeedback.lightImpact();
+      setState(() => _signedIn = true);
+      await showConfettiBurst(context, origin: _signInButtonCenter());
+      if (!mounted) return;
 
       // Return the user to the protected page they originally selected.
       // If there is no valid destination, return to Home.
       _goToDestination();
     } on AuthException catch (e) {
       if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(e.message),
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: AppColors.error,
-        ),
-      );
+      _showSignInError(_friendlyError(e));
     } catch (e) {
       if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Unable to sign in. Check your internet connection and try again.',
-          ),
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: AppColors.error,
-        ),
+      _showSignInError(
+        "We couldn't reach the server. Check your internet connection "
+        'and try again.',
       );
     } finally {
       if (mounted) {
@@ -281,8 +345,8 @@ class _LoginScreenState extends State<LoginScreen>
           builder: (context, constraints) {
             final wide =
                 constraints.maxWidth >= 900 ||
-                    (constraints.maxWidth > constraints.maxHeight &&
-                        constraints.maxWidth >= 600);
+                (constraints.maxWidth > constraints.maxHeight &&
+                    constraints.maxWidth >= 600);
 
             if (wide) {
               final sheetWidth = constraints.maxWidth * 6 / 11;
@@ -364,12 +428,12 @@ class _LoginScreenState extends State<LoginScreen>
   }
 
   Widget _fitOrScroll(
-      ThemeData theme, {
-        required double sheetWidth,
-        required bool keyboardOpen,
-        required double maxHeight,
-        required double vPad,
-      }) {
+    ThemeData theme, {
+    required double sheetWidth,
+    required bool keyboardOpen,
+    required double maxHeight,
+    required double vPad,
+  }) {
     const hPad = 24.0;
 
     final formWidth = math.min(460.0, sheetWidth - hPad * 2);
@@ -450,11 +514,11 @@ class _LoginScreenState extends State<LoginScreen>
           'Game day starts here.',
           textAlign: TextAlign.center,
           style:
-          (large ? theme.textTheme.titleMedium : theme.textTheme.bodyLarge)
-              ?.copyWith(
-            color: _Court.line.withValues(alpha: 0.72),
-            fontWeight: FontWeight.w500,
-          ),
+              (large ? theme.textTheme.titleMedium : theme.textTheme.bodyLarge)
+                  ?.copyWith(
+                    color: _Court.line.withValues(alpha: 0.72),
+                    fontWeight: FontWeight.w500,
+                  ),
         ),
       ],
     );
@@ -586,65 +650,108 @@ class _LoginScreenState extends State<LoginScreen>
             ),
             const SizedBox(height: 22),
 
-            // Email or phone number.
-            LabeledField(
-              label: 'Email or phone number',
-              child: TextFormField(
-                controller: _identifierController,
-                keyboardType: TextInputType.emailAddress,
-                textInputAction: TextInputAction.next,
-                autofillHints: const [
-                  AutofillHints.username,
-                  AutofillHints.email,
-                  AutofillHints.telephoneNumber,
+            AnimatedBuilder(
+              animation: _shakeController,
+              builder: (context, child) {
+                final t = _shakeController.value;
+                // Three quick wobbles that settle down.
+                final dx = math.sin(t * math.pi * 6) * 10 * (1 - t);
+                return Transform.translate(offset: Offset(dx, 0), child: child);
+              },
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Email or phone number.
+                  LabeledField(
+                    label: 'Email or phone number',
+                    child: TextFormField(
+                      controller: _identifierController,
+                      keyboardType: TextInputType.emailAddress,
+                      textInputAction: TextInputAction.next,
+                      autofillHints: const [
+                        AutofillHints.username,
+                        AutofillHints.email,
+                        AutofillHints.telephoneNumber,
+                      ],
+                      decoration: _fieldDecoration(
+                        hint: 'Email or +1 ${UsPhone.example}',
+                        icon: Icons.person_outline,
+                      ),
+                      validator: _validateIdentifier,
+                      onChanged: (_) => _clearErrorHint(),
+                    ),
+                  ),
+
+                  const SizedBox(height: 16),
+
+                  // Password.
+                  LabeledField(
+                    label: 'Password',
+                    child: TextFormField(
+                      controller: _passwordController,
+                      obscureText: _obscurePassword,
+                      textInputAction: TextInputAction.done,
+                      autofillHints: const [AutofillHints.password],
+                      onFieldSubmitted: (_) => _signIn(),
+                      onChanged: (_) => _clearErrorHint(),
+                      decoration: _fieldDecoration(
+                        hint: 'Enter your password',
+                        icon: Icons.lock_outline,
+                        suffix: IconButton(
+                          tooltip: _obscurePassword
+                              ? 'Show password'
+                              : 'Hide password',
+                          onPressed: () {
+                            setState(() {
+                              _obscurePassword = !_obscurePassword;
+                            });
+                          },
+                          icon: Icon(
+                            _obscurePassword
+                                ? Icons.visibility_outlined
+                                : Icons.visibility_off_outlined,
+                            color: _Court.hint,
+                            size: 22,
+                          ),
+                        ),
+                      ),
+                      validator: (value) {
+                        if (value == null || value.isEmpty) {
+                          return 'Please enter your password';
+                        }
+
+                        return null;
+                      },
+                    ),
+                  ),
                 ],
-                decoration: _fieldDecoration(
-                  hint: 'Email or +1 ${UsPhone.example}',
-                  icon: Icons.person_outline,
-                ),
-                validator: _validateIdentifier,
               ),
             ),
 
-            const SizedBox(height: 16),
-
-            // Password.
-            LabeledField(
-              label: 'Password',
-              child: TextFormField(
-                controller: _passwordController,
-                obscureText: _obscurePassword,
-                textInputAction: TextInputAction.done,
-                autofillHints: const [AutofillHints.password],
-                onFieldSubmitted: (_) => _signIn(),
-                decoration: _fieldDecoration(
-                  hint: 'Enter your password',
-                  icon: Icons.lock_outline,
-                  suffix: IconButton(
-                    tooltip: _obscurePassword
-                        ? 'Show password'
-                        : 'Hide password',
-                    onPressed: () {
-                      setState(() {
-                        _obscurePassword = !_obscurePassword;
-                      });
-                    },
-                    icon: Icon(
-                      _obscurePassword
-                          ? Icons.visibility_outlined
-                          : Icons.visibility_off_outlined,
-                      color: _Court.hint,
-                      size: 22,
-                    ),
+            // Friendly hint after a failed sign in; slides down into view.
+            AnimatedSize(
+              duration: const Duration(milliseconds: 280),
+              curve: Curves.easeOutCubic,
+              alignment: Alignment.topCenter,
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 320),
+                switchInCurve: Curves.easeOutCubic,
+                transitionBuilder: (child, animation) => FadeTransition(
+                  opacity: animation,
+                  child: SlideTransition(
+                    position: Tween(
+                      begin: const Offset(0, -0.35),
+                      end: Offset.zero,
+                    ).animate(animation),
+                    child: child,
                   ),
                 ),
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return 'Please enter your password';
-                  }
-
-                  return null;
-                },
+                child: _errorHint == null
+                    ? const SizedBox(width: double.infinity)
+                    : _SignInHint(
+                        key: ValueKey(_errorHint),
+                        message: _errorHint!,
+                      ),
               ),
             ),
 
@@ -672,9 +779,10 @@ class _LoginScreenState extends State<LoginScreen>
 
             // Sign in button.
             SizedBox(
+              key: _signInButtonKey,
               height: 56,
               child: FilledButton(
-                onPressed: _isLoading ? null : _signIn,
+                onPressed: _isLoading || _signedIn ? null : _signIn,
                 style: FilledButton.styleFrom(
                   backgroundColor: _Court.orange,
                   foregroundColor: AppColors.onPrimary,
@@ -684,30 +792,53 @@ class _LoginScreenState extends State<LoginScreen>
                     borderRadius: BorderRadius.circular(16),
                   ),
                 ),
-                child: _isLoading
+                child: _signedIn
+                    ? const Icon(Icons.check_rounded, size: 28)
+                    : _isLoading && _arrowController.isCompleted
                     ? SizedBox(
-                  height: 22,
-                  width: 22,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: AppColors.onPrimary,
-                  ),
-                )
-                    : const Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Icons.sports_basketball, size: 22),
-                    SizedBox(width: 10),
-                    Text(
-                      'Sign in',
-                      style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 0.5,
+                        height: 22,
+                        width: 33,
+                        child: RubberBandLoader(
+                          strokeWidth: 2,
+                          color: AppColors.onPrimary,
+                        ),
+                      )
+                    : Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(Icons.sports_basketball, size: 22),
+                          const SizedBox(width: 10),
+                          const Text(
+                            'Sign in',
+                            style: TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          // The arrow flies off to the right when tapped.
+                          AnimatedBuilder(
+                            animation: _arrowController,
+                            builder: (context, child) {
+                              final t = Curves.easeInCubic.transform(
+                                _arrowController.value,
+                              );
+                              return Opacity(
+                                opacity: 1 - t,
+                                child: Transform.translate(
+                                  offset: Offset(48 * t, 0),
+                                  child: child,
+                                ),
+                              );
+                            },
+                            child: const Icon(
+                              Icons.arrow_forward_rounded,
+                              size: 22,
+                            ),
+                          ),
+                        ],
                       ),
-                    ),
-                  ],
-                ),
               ),
             ),
 
@@ -750,6 +881,51 @@ class _LoginScreenState extends State<LoginScreen>
 // --------------------------------------------------
 // Basketball court background painter
 // --------------------------------------------------
+
+/// The friendly message under the fields when sign in fails.
+class _SignInHint extends StatelessWidget {
+  const _SignInHint({super.key, required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 14),
+      child: Semantics(
+        liveRegion: true,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+          decoration: BoxDecoration(
+            color: AppColors.error.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: AppColors.error.withValues(alpha: 0.45)),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                Icons.info_outline_rounded,
+                size: 20,
+                color: AppColors.error,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  message,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: AppColors.onSurface,
+                    height: 1.35,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 class _CourtPainter extends CustomPainter {
   @override

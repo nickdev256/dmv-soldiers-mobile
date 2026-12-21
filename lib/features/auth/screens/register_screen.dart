@@ -14,6 +14,7 @@ import '../password_strength.dart';
 import '../services/auth_service.dart';
 import '../../../shared/utils/us_phone.dart';
 import '../../../shared/widgets/photo_header.dart';
+import '../../../shared/widgets/rubber_band_loader.dart';
 
 // Screen palette, mapped onto the app's design system.
 class _Court {
@@ -138,7 +139,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   String _normalizePhone(String value) =>
       IntlPhone.toE164(_country.phoneCode, value) ??
-          '+${_country.phoneCode}${value.replaceAll(RegExp(r'\D'), '')}';
+      '+${_country.phoneCode}${value.replaceAll(RegExp(r'\D'), '')}';
 
   bool _isValidPhone(String value) =>
       IntlPhone.isValid(_country.phoneCode, value);
@@ -176,7 +177,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     return Semantics(
       button: true,
       label:
-      'Country code, ${_country.name}, plus ${_country.phoneCode}. '
+          'Country code, ${_country.name}, plus ${_country.phoneCode}. '
           'Tap to change.',
       excludeSemantics: true,
       child: InkWell(
@@ -674,10 +675,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
   // --------------------------------------------------
 
   Widget _buildSheet(
-      ThemeData theme, {
-        required bool wide,
-        required bool keyboardOpen,
-      }) {
+    ThemeData theme, {
+    required bool wide,
+    required bool keyboardOpen,
+  }) {
     final radius = wide
         ? const BorderRadius.horizontal(left: Radius.circular(32))
         : const BorderRadius.vertical(top: Radius.circular(32));
@@ -1009,10 +1010,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
             onChanged: _isLoading
                 ? null
                 : (value) {
-              setState(() {
-                _acceptedTerms = value ?? false;
-              });
-            },
+                    setState(() {
+                      _acceptedTerms = value ?? false;
+                    });
+                  },
             controlAffinity: ListTileControlAffinity.leading,
             contentPadding: EdgeInsets.zero,
             dense: true,
@@ -1068,28 +1069,28 @@ class _RegisterScreenState extends State<RegisterScreen> {
               ),
               child: _isLoading
                   ? SizedBox(
-                height: 22,
-                width: 22,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: AppColors.onPrimary,
-                ),
-              )
+                      height: 22,
+                      width: 33,
+                      child: RubberBandLoader(
+                        strokeWidth: 2,
+                        color: AppColors.onPrimary,
+                      ),
+                    )
                   : const Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.sports_basketball, size: 22),
-                  SizedBox(width: 10),
-                  Text(
-                    'Create account',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 0.5,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.sports_basketball, size: 22),
+                        SizedBox(width: 10),
+                        Text(
+                          'Create account',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 0.5,
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                ],
-              ),
             ),
           ),
 
@@ -1111,8 +1112,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 onPressed: _isLoading
                     ? null
                     : () {
-                  _goToSignIn();
-                },
+                        _goToSignIn();
+                      },
                 style: TextButton.styleFrom(
                   visualDensity: VisualDensity.compact,
                 ),

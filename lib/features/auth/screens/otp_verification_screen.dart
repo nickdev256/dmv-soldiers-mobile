@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -8,6 +7,7 @@ import '../../../app/theme/app_colors.dart';
 import '../services/auth_service.dart';
 import '../widgets/otp_input.dart';
 import '../widgets/auth_step_header.dart';
+import '../../../shared/widgets/rubber_band_loader.dart';
 
 class OtpVerificationScreen extends StatefulWidget {
   const OtpVerificationScreen({
@@ -24,8 +24,7 @@ class OtpVerificationScreen extends StatefulWidget {
   final String? from;
 
   @override
-  State<OtpVerificationScreen> createState() =>
-      _OtpVerificationScreenState();
+  State<OtpVerificationScreen> createState() => _OtpVerificationScreenState();
 }
 
 class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
@@ -70,9 +69,7 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
     context.go(
       Uri(
         path: Routes.signIn,
-        queryParameters: from == null || from.isEmpty
-            ? null
-            : {'from': from},
+        queryParameters: from == null || from.isEmpty ? null : {'from': from},
       ).toString(),
     );
   }
@@ -89,10 +86,7 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
     if (_isLoading || _isResending) return;
 
     if (_otp.length != 6) {
-      _showMessage(
-        'Please enter the complete 6-digit code.',
-        isError: true,
-      );
+      _showMessage('Please enter the complete 6-digit code.', isError: true);
       return;
     }
 
@@ -238,10 +232,7 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 26,
-              vertical: 24,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 24),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 440),
               child: Column(
@@ -259,10 +250,7 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
 
                   const SizedBox(height: 34),
 
-                  Text(
-                    '6-digit code',
-                    style: theme.textTheme.labelLarge,
-                  ),
+                  Text('6-digit code', style: theme.textTheme.labelLarge),
 
                   const SizedBox(height: 16),
 
@@ -281,25 +269,25 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                       onPressed: isBusy ? null : _verifyOtp,
                       child: _isLoading
                           ? const SizedBox(
-                        height: 22,
-                        width: 22,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
-                        ),
-                      )
+                              height: 22,
+                              width: 33,
+                              child: RubberBandLoader(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
                           : Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            _isRegistration
-                                ? 'Verify email'
-                                : 'Verify code',
-                          ),
-                          const SizedBox(width: 10),
-                          const Icon(Icons.arrow_forward_rounded),
-                        ],
-                      ),
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Text(
+                                  _isRegistration
+                                      ? 'Verify email'
+                                      : 'Verify code',
+                                ),
+                                const SizedBox(width: 10),
+                                const Icon(Icons.arrow_forward_rounded),
+                              ],
+                            ),
                     ),
                   ),
 
@@ -318,12 +306,10 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                         onPressed: isBusy ? null : _resendOtp,
                         child: _isResending
                             ? const SizedBox(
-                          height: 16,
-                          width: 16,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                          ),
-                        )
+                                height: 16,
+                                width: 24,
+                                child: RubberBandLoader(strokeWidth: 2),
+                              )
                             : const Text('Resend'),
                       ),
                     ],

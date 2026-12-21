@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../app/router.dart';
 import '../../../app/theme/app_colors.dart';
+import '../../../shared/widgets/logo_flight.dart';
 
 /// Home's top bar: team logo and name on the left, notifications bell on
 /// the right.
@@ -41,13 +42,20 @@ class DashboardHeader extends StatelessWidget {
         Semantics(
           label: 'DMV Soldiers logo',
           image: true,
-          child: Image.asset(
-            'assets/images/logo.png',
-            width: logoSize,
-            height: logoSize,
-            cacheWidth: (logoSize * MediaQuery.devicePixelRatioOf(context))
-                .round(),
-            filterQuality: FilterQuality.medium,
+          // Hidden while the launch logo is flying in to take its place.
+          child: ValueListenableBuilder<bool>(
+            valueListenable: LogoFlight.flying,
+            builder: (context, flying, child) =>
+                Opacity(opacity: flying ? 0 : 1, child: child),
+            child: Image.asset(
+              LogoFlight.asset,
+              key: LogoFlight.headerLogoKey,
+              width: logoSize,
+              height: logoSize,
+              cacheWidth: (logoSize * MediaQuery.devicePixelRatioOf(context))
+                  .round(),
+              filterQuality: FilterQuality.medium,
+            ),
           ),
         ),
         const SizedBox(width: 10),

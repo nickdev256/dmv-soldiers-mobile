@@ -12,6 +12,7 @@ import '../widgets/latest_news.dart';
 import '../widgets/highlights_section.dart';
 import '../widgets/sponsors_section.dart';
 import '../widgets/home_skeleton.dart';
+import '../../../shared/widgets/rubber_band_refresh.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -63,7 +64,7 @@ class _HomeScreenState extends State<HomeScreen> {
         backgroundColor: AppColors.surface,
         body: SafeArea(
           bottom: false,
-          child: RefreshIndicator(
+          child: RubberBandRefresh(
             color: AppColors.primary,
             onRefresh: _refresh,
             child: CustomScrollView(

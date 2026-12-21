@@ -171,10 +171,11 @@ abstract final class AppTheme {
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(color: c.primary),
 
+      // Bottom tab bar: brand orange in both themes, white icons and labels.
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: c.surfaceContainerLowest,
+        backgroundColor: const Color(0xFFC94D00),
         surfaceTintColor: Colors.transparent,
-        indicatorColor: c.primaryFixed,
+        indicatorColor: Colors.white.withValues(alpha: 0.22),
         elevation: 0,
         height: 66,
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
@@ -182,16 +183,19 @@ abstract final class AppTheme {
           (states) => IconThemeData(
             size: 24,
             color: states.contains(WidgetState.selected)
-                ? c.primary
-                : c.onSurfaceVariant,
+                ? Colors.white
+                : Colors.white.withValues(alpha: 0.88),
           ),
         ),
         labelTextStyle: WidgetStateProperty.resolveWith(
           (states) => textTheme.labelSmall?.copyWith(
             letterSpacing: 0.2,
+            fontWeight: states.contains(WidgetState.selected)
+                ? FontWeight.w700
+                : FontWeight.w500,
             color: states.contains(WidgetState.selected)
-                ? c.onSurface
-                : c.onSurfaceVariant,
+                ? Colors.white
+                : Colors.white.withValues(alpha: 0.88),
           ),
         ),
       ),

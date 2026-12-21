@@ -4,6 +4,7 @@ import 'router.dart';
 import 'theme/app_colors.dart';
 import 'theme/app_theme.dart';
 import 'theme/theme_controller.dart';
+import '../shared/widgets/logo_flight.dart';
 
 class DmvSoldiersApp extends StatelessWidget {
   const DmvSoldiersApp({super.key});
@@ -29,7 +30,12 @@ class DmvSoldiersApp extends StatelessWidget {
               ? AppPalette.dark
               : AppPalette.light;
           if (AppColors.use(palette)) _redrawEverything();
-          return child!;
+          // The launch logo flies above every screen.
+          return Stack(
+            alignment: Alignment.topLeft,
+            fit: StackFit.expand,
+            children: [child!, const LogoFlightLayer()],
+          );
         },
       ),
     );
