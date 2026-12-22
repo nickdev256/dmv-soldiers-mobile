@@ -10,6 +10,7 @@ import '../../../app/router.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../shared/widgets/confetti_burst.dart';
 import '../../../shared/widgets/form_widgets.dart';
+import '../../../shared/widgets/google_logo.dart';
 import '../services/auth_service.dart';
 import '../services/face_id_service.dart';
 import '../widgets/face_id_overlay.dart';
@@ -1010,22 +1011,34 @@ class _LoginScreenState extends State<LoginScreen>
             // Social sign in.
             Row(
               children: [
-                for (final (name, icon, color) in [
-                  ('Google', FontAwesomeIcons.google, const Color(0xFFEA4335)),
-                  ('Apple', FontAwesomeIcons.apple, _Court.ink),
+                for (final (name, icon) in <(String, Widget)>[
+                  ('Google', const GoogleLogo(size: 20)),
+                  (
+                    'Apple',
+                    FaIcon(FontAwesomeIcons.apple, size: 19, color: _Court.ink),
+                  ),
                   (
                     'Facebook',
-                    FontAwesomeIcons.facebook,
-                    const Color(0xFF1877F2),
+                    const FaIcon(
+                      FontAwesomeIcons.facebook,
+                      size: 19,
+                      color: Color(0xFF1877F2),
+                    ),
                   ),
-                  ('X', FontAwesomeIcons.xTwitter, _Court.ink),
+                  (
+                    'X',
+                    FaIcon(
+                      FontAwesomeIcons.xTwitter,
+                      size: 19,
+                      color: _Court.ink,
+                    ),
+                  ),
                 ]) ...[
                   if (name != 'Google') const SizedBox(width: 12),
                   Expanded(
                     child: _SocialButton(
                       label: 'Continue with $name',
                       icon: icon,
-                      color: color,
                       onTap: _isLoading
                           ? null
                           : () => _continueWithSocial(name),
@@ -1080,13 +1093,11 @@ class _SocialButton extends StatelessWidget {
   const _SocialButton({
     required this.label,
     required this.icon,
-    required this.color,
     required this.onTap,
   });
 
   final String label;
-  final FaIconData icon;
-  final Color color;
+  final Widget icon;
   final VoidCallback? onTap;
 
   @override
@@ -1107,7 +1118,7 @@ class _SocialButton extends StatelessWidget {
               borderRadius: BorderRadius.circular(16),
             ),
           ),
-          child: FaIcon(icon, size: 19, color: color),
+          child: icon,
         ),
       ),
     );
